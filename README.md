@@ -2,7 +2,7 @@
 
 Render TETR.IO replays (`.ttr` and `.ttrm`) to `.mp4` using **TETR.IO's native WebGL/PixiJS and WebAudio engine** for authentic TETR.IO visual and audio quality, with TETR.IO's replay tool UI (`#replaytools`, chat, notifications, tooltips) completely removed.
 
-Based on the concept of [ttrm2mp4](https://github.com/bulletpikachu/ttrm2mp4), bringing TETR.IO replay rendering with native visual and audio fidelity.
+Inspired by [ttrm2mp4](https://github.com/bulletpikachu/ttrm2mp4), bringing TETR.IO replay rendering with native visual and audio fidelity.
 
 ## Requirements
 
