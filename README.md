@@ -1,35 +1,46 @@
 # TETR.IO Replay Renderer
 
-App render file replay TETR.IO (`.ttr` và `.ttrm`) sang video `.mp4` sử dụng **chính engine WebGL/PixiJS và WebAudio của TETR.IO** để đạt chất lượng giống TETR.IO nhất, đồng thời **loại bỏ hoàn toàn UI replay tool của TETR.IO** (`#replaytools`, chat, thông báo...).
+Render TETR.IO replays (`.ttr` and `.ttrm`) to `.mp4` using **TETR.IO's native WebGL/PixiJS and WebAudio engine** for authentic TETR.IO visual and audio quality, with TETR.IO's replay tool UI (`#replaytools`, chat, notifications, tooltips) completely removed.
 
-## Yêu cầu hệ thống
-- `electron43` (đã cài sẵn trên máy tại `/usr/bin/electron43`)
-- `ffmpeg` (đã cài sẵn trên máy tại `/usr/bin/ffmpeg`)
-- Kết nối Internet ở lần đầu tiên để tải & cache bộ client của TETR.IO (các lần sau chạy hoàn toàn offline).
+## Requirements
 
-## Cách sử dụng
+- `electron43` (Chromium + Node.js runtime)
+- `ffmpeg`
+- `python3`
+- Internet connection on first setup to download and cache TETR.IO's web client (subsequent renders run offline).
 
-### 1. Giao diện Desktop (GUI)
+## Usage
+
+### 1. Desktop App (GUI)
+
 ```bash
 ./start.sh
 ```
-1. Nhấn **Setup / Update Engine** ở lần đầu sử dụng để tải và cache engine TETR.IO.
-2. Kéo thả hoặc chọn file `.ttr` / `.ttrm`.
-3. Chọn độ phân giải (1080p/720p/1440p), FPS (60/30), mức đồ họa, hoặc file `.ttc` / `.tpse` nếu muốn dùng skin/cấu hình riêng.
-4. Nhấn **Render MP4**.
 
-### 2. Dòng lệnh (CLI)
+1. Click **Setup / Update Engine** on first use to download and cache the TETR.IO client.
+2. Drag and drop (or browse for) a `.ttr` or `.ttrm` replay file.
+3. Configure render options:
+   - **Resolution**: `1920x1080`, `1280x720`, or `2560x1440`
+   - **Frame Rate**: `60 FPS` or `30 FPS`
+   - **TETR.IO Graphics**: `high`, `medium`, `low`, or `minimal`
+   - **Rounds**: Render all rounds or specific rounds (e.g. `1`, `1,3,5`, `2-4`)
+   - **Background Opacity / Board Opacity**: Adjust transparency (`0%–100%`)
+   - **Appearance**: Optional `.ttc` config or `.tpse` TETR.IO PLUS skin pack
+   - **Countdown**: Toggle `3-2-1` countdown before `GO!` (`GO!` is always shown)
+4. Click **Render MP4** (or **Stop Render** to cancel anytime).
+
+### 2. Command Line (CLI)
+
 ```bash
-# Cài đặt cache client lần đầu
+# Cache the TETR.IO client (first time)
 ./render.sh --setup
 
-# Render toàn bộ replay sang MP4 (1080p60, mặc định)
+# Render an entire replay to MP4 (default: 1080p60)
 ./render.sh match.ttrm output.mp4
 
-# Render chỉ các round 1, 3, 5 và xuất thêm từng clip round riêng
+# Render specific rounds and export individual round clips
 ./render.sh match.ttrm highlights.mp4 --rounds 1,3,5 --split-rounds
 
-# Xem tất cả tùy chọn
+# Show all CLI options
 ./render.sh --help
 ```
-
