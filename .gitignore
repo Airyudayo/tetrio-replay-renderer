@@ -6,3 +6,6 @@ __pycache__/
 *.ttrm
 .tetrio-render-tmp-*
 tetrio replay/
+dist/
+.build-cache/
+

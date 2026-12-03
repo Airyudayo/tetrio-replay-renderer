@@ -8,9 +8,18 @@ const { installOfflineClientProtocol, hasPreparedClient, prepareClient } = requi
 const { HIDE_REPLAY_UI_CSS } = require('./client-patcher');
 const { readReplay, readAppearanceFile, parseRoundSelection } = require('./replay');
 
+function getFfmpegPath() {
+  const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  if (process.resourcesPath) {
+    const bundled = path.join(process.resourcesPath, 'bin', binName);
+    if (fs.existsSync(bundled)) return bundled;
+  }
+  return 'ffmpeg';
+}
+
 function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
-    const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawn(getFfmpegPath(), args, { stdio: ['pipe', 'pipe', 'pipe'] });
     let stderr = '';
     proc.stderr.on('data', (chunk) => {
       stderr += chunk.toString();
@@ -65,7 +74,7 @@ async function renderReplay({
 
   // Spawn FFmpeg streaming video encoder immediately so raw RGBA frames never touch disk or accumulate in RAM
   const videoProc = spawn(
-    'ffmpeg',
+    getFfmpegPath(),
     [
       '-y',
       '-f',
