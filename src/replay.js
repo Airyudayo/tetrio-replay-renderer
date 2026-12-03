@@ -38,7 +38,7 @@ async function readReplay(filePath) {
     rounds = [{
       index: 1,
       frames: lastFrame,
-      durationSec: Math.ceil(lastFrame / 60) + 12,
+      durationSec: Math.ceil(lastFrame / 60) + 6,
     }];
   } else {
     const rawRounds = replay.replay?.rounds || replay.rounds || [];
@@ -70,7 +70,7 @@ async function readReplay(filePath) {
   }
 
   const totalFrames = rounds.reduce((sum, r) => sum + r.frames, 0);
-  const estimatedSeconds = rounds.reduce((sum, r) => sum + r.durationSec, 0) + 15;
+  const estimatedSeconds = rounds.reduce((sum, r) => sum + r.durationSec, 0) + 5;
 
   // Compute cumulative scoreboard for multiplayer matches
   let scoreboard = null;
