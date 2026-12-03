@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETR.IO Replay Renderer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-dot"></div>
+        <div>
+          <h1>TETR.IO Replay Renderer</h1>
+          <p class="subtitle">Native TETR.IO WebGL Engine · Replay UI Removed · 60 FPS MP4</p>
+        </div>
+      </div>
+      <div class="engine-status">
+        <span id="clientBadge" class="badge badge-warn">Checking engine...</span>
+        <button id="setupBtn" class="btn btn-secondary">Setup / Update Engine</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="card">
+        <h2>1. Replay File (.ttr / .ttrm)</h2>
+        <div id="dropZone" class="drop-zone">
+          <p class="drop-title">Drag &amp; drop a <code>.ttr</code> or <code>.ttrm</code> file here</p>
+          <p class="drop-sub">or</p>
+          <button id="pickReplayBtn" class="btn btn-primary">Browse Replay</button>
+        </div>
+
+        <div id="replayMeta" class="meta-box hidden">
+          <div class="meta-row"><span>File</span><strong id="metaFile">-</strong></div>
+          <div class="meta-row"><span>Players</span><strong id="metaPlayers">-</strong></div>
+          <div class="meta-row"><span>Mode / Rounds</span><strong id="metaMode">-</strong></div>
+          <div class="meta-row"><span>Est. Duration</span><strong id="metaDuration">-</strong></div>
+        </div>
+
+        <div class="field">
+          <label for="outputInput">Output MP4</label>
+          <div class="input-row">
+            <input id="outputInput" type="text" placeholder="/path/to/output.mp4" />
+            <button id="pickOutputBtn" class="btn btn-secondary">Browse</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>2. Render Settings</h2>
+        <div class="two-col">
+          <div class="field">
+            <label for="resSelect">Resolution</label>
+            <select id="resSelect">
+              <option value="1920x1080" selected>1920 × 1080 (1080p)</option>
+              <option value="1280x720">1280 × 720 (720p)</option>
+              <option value="2560x1440">2560 × 1440 (1440p)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fpsSelect">Frame Rate</label>
+            <select id="fpsSelect">
+              <option value="60" selected>60 FPS</option>
+              <option value="30">30 FPS</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="graphicsSelect">TETR.IO Graphics</label>
+            <select id="graphicsSelect">
+              <option value="high" selected>High (Full Shaders &amp; Particles)</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="minimal">Minimal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="roundsInput">Rounds (optional)</label>
+            <input id="roundsInput" type="text" placeholder="All (or e.g. 1,3,5)" />
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="bgOpacityRange">Background Opacity: <strong id="bgOpacityVal">100%</strong></label>
+            <input id="bgOpacityRange" type="range" min="0" max="100" value="100" />
+          </div>
+          <div class="field">
+            <label for="boardOpacityRange">Board Opacity: <strong id="boardOpacityVal">85%</strong></label>
+            <input id="boardOpacityRange" type="range" min="0" max="100" value="85" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="appearanceInput">Custom Skin / Config (.ttc or .tpse, optional)</label>
+          <div class="input-row">
+            <input id="appearanceInput" type="text" placeholder="Default TETR.IO look" />
+            <button id="pickAppearanceBtn" class="btn btn-secondary">Browse</button>
+          </div>
+        </div>
+
+        <div class="checks">
+          <label class="check">
+            <input type="checkbox" checked disabled />
+            <span>Remove TETR.IO replay tool UI (<code>#replaytools</code>)</span>
+          </label>
+          <label class="check">
+            <input id="countdownCheck" type="checkbox" checked />
+            <span>Countdown</span>
+          </label>
+          <label class="check">
+            <input id="headerCheck" type="checkbox" />
+            <span>Show minimal match info header</span>
+          </label>
+          <label class="check">
+            <input id="splitRoundsCheck" type="checkbox" />
+            <span>Also export individual round clips</span>
+          </label>
+        </div>
+      </section>
+    </main>
+
+    <section id="previewCard" class="card hidden">
+      <div class="preview-head">
+        <h2>Replay Preview</h2>
+        <div class="preview-controls">
+          <select id="previewRoundSelect"></select>
+          <button id="previewUseRoundBtn" class="btn btn-secondary" title="Fill Rounds input with this round">Use Round</button>
+          <select id="previewSpeedSelect">
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+          <button id="previewPlayBtn" class="btn btn-primary">Play</button>
+        </div>
+      </div>
+      <div class="preview-stage">
+        <canvas id="previewCanvas" width="880" height="440"></canvas>
+      </div>
+      <div class="preview-scrubber">
+        <input id="previewSeek" type="range" min="0" max="100" value="0" />
+        <span id="previewTime" class="muted">0:00 / 0:00</span>
+      </div>
+    </section>
+
+    <section class="card footer-card">
+      <div class="progress-head">
+        <span id="statusText">Ready</span>
+        <span id="speedText" class="muted"></span>
+      </div>
+      <div class="progress-track">
+        <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div class="actions">
+        <button id="openFolderBtn" class="btn btn-secondary hidden">Open Output Folder</button>
+        <button id="stopBtn" class="btn btn-danger hidden">Stop Render</button>
+        <button id="renderBtn" class="btn btn-accent" disabled>Render MP4</button>
+      </div>
+    </section>
+  </div>
+  <script src="preview-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,310 @@
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const { BrowserWindow, session, ipcMain } = require('electron');
+const { installOfflineClientProtocol, hasPreparedClient, prepareClient } = require('./client-cache');
+const { HIDE_REPLAY_UI_CSS } = require('./client-patcher');
+const { readReplay, readAppearanceFile, parseRoundSelection } = require('./replay');
+
+function runFfmpeg(args) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    proc.on('error', (err) => reject(new Error(`Failed to launch ffmpeg: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`ffmpeg exited with code ${code}:\n${stderr.slice(-1500)}`));
+    });
+  });
+}
+
+async function renderReplay({
+  replayPath,
+  outputPath,
+  cacheDir,
+  width = 1920,
+  height = 1080,
+  fps = 60,
+  crf = 18,
+  roundsSpec = '',
+  appearancePath = '',
+  graphicsPreset = 'high',
+  bgOpacity = 100,
+  boardOpacity = 85,
+  countdown = true,
+  showHeader = false,
+  splitRounds = false,
+  signal = null,
+  onProgress = () => {},
+}) {
+  const parsed = await readReplay(replayPath);
+  const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
+  const selectedRounds = parseRoundSelection(roundsSpec, parsed.roundCount);
+
+  if (!(await hasPreparedClient(cacheDir))) {
+    onProgress({ stage: 'First-time setup: downloading TETR.IO client...', progress: 0.02 });
+    await prepareClient({ cacheDir, replayPath, onProgress });
+  }
+
+  const absOutput = path.resolve(outputPath);
+  const outDir = path.dirname(absOutput);
+  await fsp.mkdir(outDir, { recursive: true });
+
+  // Use output directory on disk instead of /tmp (which is tmpfs RAM on Linux)
+  const workDir = await fsp.mkdtemp(path.join(outDir, '.tetrio-render-tmp-'));
+  const videoOnlyMp4 = path.join(workDir, 'video.mp4');
+  const rawAudioPath = path.join(workDir, 'audio.f32le');
+
+  let encoderMode = 'ffmpeg-pipe';
+  const audioStream = fs.createWriteStream(rawAudioPath);
+
+  // Spawn FFmpeg streaming video encoder immediately so raw RGBA frames never touch disk or accumulate in RAM
+  const videoProc = spawn(
+    'ffmpeg',
+    [
+      '-y',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgba',
+      '-s',
+      `${width}x${height}`,
+      '-r',
+      String(fps),
+      '-i',
+      'pipe:0',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      String(crf),
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      videoOnlyMp4,
+    ],
+    { stdio: ['pipe', 'pipe', 'pipe'] }
+  );
+
+  let videoStderr = '';
+  videoProc.stderr.on('data', (c) => {
+    videoStderr += c.toString();
+  });
+  const videoProcDone = new Promise((resolve, reject) => {
+    videoProc.on('error', (err) => reject(new Error(`Failed to launch ffmpeg: ${err.message}`)));
+    videoProc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`ffmpeg video encoder exited with code ${code}:\n${videoStderr.slice(-1500)}`));
+    });
+  });
+
+  const videoOverrides = {};
+  if (Number(bgOpacity) === 0) videoOverrides.nobg = true;
+  if (typeof boardOpacity === 'number' && !Number.isNaN(boardOpacity)) {
+    videoOverrides.boardopacity = Math.max(0, Math.min(1, boardOpacity / 100));
+  }
+
+  const partition = `tetrio-render-${Date.now()}`;
+  const ses = session.fromPartition(partition, { cache: false });
+  await installOfflineClientProtocol(ses, cacheDir, { appearance, graphicsPreset, videoOverrides });
+
+  const onProgressIpc = (_ev, data) => onProgress(data);
+  const onEncoderModeIpc = (_ev, mode) => {
+    encoderMode = mode;
+  };
+  const onVideoChunkIpc = (_ev, _buf) => {};
+  const onRawFrameIpc = (_ev, buf) => {
+    return new Promise((resolve) => {
+      if (!videoProc.stdin.write(buf)) {
+        videoProc.stdin.once('drain', resolve);
+      } else {
+        resolve();
+      }
+    });
+  };
+  const onAudioChunkIpc = (_ev, buf) => {
+    return new Promise((resolve) => {
+      if (!audioStream.write(buf)) {
+        audioStream.once('drain', resolve);
+      } else {
+        resolve();
+      }
+    });
+  };
+
+  ipcMain.on('render:progress', onProgressIpc);
+  ipcMain.on('render:encoder-mode', onEncoderModeIpc);
+  ipcMain.on('render:video-chunk', onVideoChunkIpc);
+  ipcMain.handle('render:raw-frame', onRawFrameIpc);
+  ipcMain.handle('render:audio-chunk', onAudioChunkIpc);
+
+  const win = new BrowserWindow({
+    width,
+    height,
+    show: false,
+    useContentSize: true,
+    webPreferences: {
+      session: ses,
+      preload: path.join(__dirname, 'preload-tetrio.js'),
+      contextIsolation: false,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  let aborted = false;
+  const onAbort = () => {
+    aborted = true;
+    try {
+      if (!win.isDestroyed()) win.destroy();
+    } catch {}
+    try {
+      if (!videoProc.killed) videoProc.kill('SIGKILL');
+    } catch {}
+  };
+  if (signal) {
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  }
+
+  try {
+    if (aborted) throw new Error('Render stopped by user.');
+    win.webContents.on('console-message', (_ev, level, message) => {
+      if (level >= 3) console.error('[TETR.IO render error]', message);
+    });
+    onProgress({ stage: 'Starting TETR.IO engine...', progress: 0.03 });
+    await win.loadURL('https://tetr.io/');
+
+    // Inject CSS to completely remove TETR.IO's replay tool UI
+    await win.webContents.insertCSS(HIDE_REPLAY_UI_CSS);
+
+    // Inject export runner script
+    const runnerSource = await fsp.readFile(path.join(__dirname, 'injected', 'export-runner.js'), 'utf8');
+    await win.webContents.executeJavaScript(`${runnerSource}\n;true;`);
+
+    const replayJson = JSON.stringify({ ...parsed.replay, id: null, shortid: null });
+    const result = await win.webContents.executeJavaScript(
+      `window.__runReplayExport(${JSON.stringify({
+        replayJson,
+        singleplayer: parsed.singleplayer,
+        width,
+        height,
+        fps,
+        maxSeconds: parsed.estimatedSeconds,
+        selectedRounds,
+        showHeader,
+        roundCount: parsed.roundCount,
+        bgOpacity: Number(bgOpacity),
+        countdown: Boolean(countdown),
+      })})`
+    );
+    if (aborted) throw new Error('Render stopped by user.');
+
+    videoProc.stdin.end();
+    await videoProcDone;
+    await new Promise((r) => audioStream.end(r));
+
+    onProgress({ stage: 'Muxing MP4 with FFmpeg...', progress: 0.94 });
+    console.log(
+      `[Render stats] encodedFrames=${result.encodedFrames}, simFrames=${result.totalSimulatedFrames}, fps=${fps}, sfx=${result.sfxCount}, bgmOps=${result.bgmOpsCount}`
+    );
+
+    const audioStat = await fsp.stat(rawAudioPath);
+    const hasAudio = audioStat.size > 0;
+    const sampleRate = result.sampleRate || 48000;
+
+    if (hasAudio) {
+      await runFfmpeg([
+        '-y',
+        '-i',
+        videoOnlyMp4,
+        '-f',
+        'f32le',
+        '-ar',
+        String(sampleRate),
+        '-ac',
+        '2',
+        '-i',
+        rawAudioPath,
+        '-c:v',
+        'copy',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '192k',
+        '-shortest',
+        '-movflags',
+        '+faststart',
+        absOutput,
+      ]);
+    } else {
+      await fsp.copyFile(videoOnlyMp4, absOutput);
+    }
+
+    const roundFiles = [];
+    if (splitRounds && Array.isArray(result.roundRanges) && result.roundRanges.length > 1) {
+      const base = path.basename(absOutput, path.extname(absOutput));
+      const roundsDir = path.join(path.dirname(absOutput), `${base}-rounds`);
+      await fsp.mkdir(roundsDir, { recursive: true });
+
+      for (const rr of result.roundRanges) {
+        const startSec = (rr.startFrame / fps).toFixed(4);
+        const durSec = Math.max(0.1, (rr.endFrame - rr.startFrame) / fps).toFixed(4);
+        const clipPath = path.join(roundsDir, `round-${String(rr.round).padStart(2, '0')}.mp4`);
+        await runFfmpeg([
+          '-y',
+          '-ss',
+          startSec,
+          '-i',
+          absOutput,
+          '-t',
+          durSec,
+          '-c',
+          'copy',
+          '-movflags',
+          '+faststart',
+          clipPath,
+        ]);
+        roundFiles.push(clipPath);
+      }
+    }
+
+    onProgress({ stage: 'Render complete!', progress: 1 });
+    return {
+      outputPath: absOutput,
+      roundFiles,
+      frames: result.encodedFrames,
+      fps,
+      durationSec: result.encodedFrames / fps,
+      encoderMode,
+    };
+  } catch (err) {
+    if (aborted) throw new Error('Render stopped by user.');
+    throw err;
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+    ipcMain.removeListener('render:progress', onProgressIpc);
+    ipcMain.removeListener('render:encoder-mode', onEncoderModeIpc);
+    ipcMain.removeListener('render:video-chunk', onVideoChunkIpc);
+    ipcMain.removeHandler('render:raw-frame');
+    ipcMain.removeHandler('render:audio-chunk');
+    if (!win.isDestroyed()) win.destroy();
+    try {
+      if (!videoProc.killed) videoProc.kill('SIGKILL');
+    } catch {}
+    await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+module.exports = {
+  renderReplay,
+};
+
