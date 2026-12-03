@@ -20,6 +20,7 @@ const boardOpacityVal = document.getElementById('boardOpacityVal');
 const appearanceInput = document.getElementById('appearanceInput');
 const pickAppearanceBtn = document.getElementById('pickAppearanceBtn');
 const countdownCheck = document.getElementById('countdownCheck');
+const scoreboardCheck = document.getElementById('scoreboardCheck');
 const headerCheck = document.getElementById('headerCheck');
 const splitRoundsCheck = document.getElementById('splitRoundsCheck');
 const statusText = document.getElementById('statusText');
@@ -228,6 +229,7 @@ renderBtn.addEventListener('click', async () => {
       bgOpacity: Number(bgOpacityRange.value),
       boardOpacity: Number(boardOpacityRange.value),
       countdown: countdownCheck.checked,
+      showScoreboard: scoreboardCheck.checked,
       showHeader: headerCheck.checked,
       splitRounds: splitRoundsCheck.checked,
     });

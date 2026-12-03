@@ -9,6 +9,8 @@ window.__runReplayExport = async function ({
   maxSeconds,
   selectedRounds,
   showHeader = false,
+  showScoreboard = true,
+  scoreboard = null,
   roundCount = 1,
   bgOpacity = 100,
   countdown = true,
@@ -204,6 +206,78 @@ window.__runReplayExport = async function ({
           width,
           height
         );
+      }
+
+      if (showScoreboard && scoreboard && !singleplayer) {
+        const scores = scoreboard.perRound?.[roundNum - 1] || { s1: 0, s2: 0 };
+        const cx = width / 2;
+        const scale = height / 1080;
+        const titleY = Math.round(24 * scale);
+        const boxW = Math.round(44 * scale);
+        const boxH = Math.round(46 * scale);
+        const boxY = Math.round(32 * scale);
+        const gapHalf = Math.round(14 * scale);
+        const barW = Math.round(210 * scale);
+
+        ctx.save();
+        ctx.textBaseline = 'middle';
+
+        // Title: e.g. TETRA LEAGUE FT5
+        ctx.textAlign = 'center';
+        ctx.font = `bold ${Math.round(16 * scale)}px ${font}`;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillText(scoreboard.title, cx + 1, titleY + 1);
+        ctx.fillStyle = '#d1d5db';
+        ctx.fillText(scoreboard.title, cx, titleY);
+
+        // Left gradient bar (blue)
+        const leftGrad = ctx.createLinearGradient(cx - gapHalf - boxW - barW, 0, cx - gapHalf - boxW, 0);
+        leftGrad.addColorStop(0, 'rgba(6, 14, 34, 0)');
+        leftGrad.addColorStop(1, 'rgba(10, 25, 62, 0.85)');
+        ctx.fillStyle = leftGrad;
+        ctx.fillRect(cx - gapHalf - boxW - barW, boxY + 4 * scale, barW, boxH - 8 * scale);
+
+        // Right gradient bar (red)
+        const rightGrad = ctx.createLinearGradient(cx + gapHalf + boxW, 0, cx + gapHalf + boxW + barW, 0);
+        rightGrad.addColorStop(0, 'rgba(62, 12, 12, 0.85)');
+        rightGrad.addColorStop(1, 'rgba(34, 6, 6, 0)');
+        ctx.fillStyle = rightGrad;
+        ctx.fillRect(cx + gapHalf + boxW, boxY + 4 * scale, barW, boxH - 8 * scale);
+
+        // Player 1 name (blue)
+        ctx.textAlign = 'right';
+        ctx.font = `bold ${Math.round(18 * scale)}px ${font}`;
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillText(scoreboard.p1Name, cx - gapHalf - boxW - 12 * scale, boxY + boxH / 2);
+
+        // Player 2 name (red)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText(scoreboard.p2Name, cx + gapHalf + boxW + 12 * scale, boxY + boxH / 2);
+
+        // Score boxes
+        const radius = Math.round(5 * scale);
+        ctx.fillStyle = '#15429e';
+        ctx.beginPath();
+        ctx.roundRect(cx - gapHalf - boxW, boxY, boxW, boxH, radius);
+        ctx.fill();
+
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.roundRect(cx + gapHalf, boxY, boxW, boxH, radius);
+        ctx.fill();
+
+        // Score numbers & dash
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(30 * scale)}px ${font}`;
+        ctx.fillText(String(scores.s1), cx - gapHalf - boxW / 2, boxY + boxH / 2 + 1 * scale);
+        ctx.fillText(String(scores.s2), cx + gapHalf + boxW / 2, boxY + boxH / 2 + 1 * scale);
+
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
+        ctx.fillText('-', cx, boxY + boxH / 2);
+        ctx.restore();
       }
 
       if (showHeader) {

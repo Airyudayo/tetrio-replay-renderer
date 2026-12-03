@@ -72,6 +72,31 @@ async function readReplay(filePath) {
   const totalFrames = rounds.reduce((sum, r) => sum + r.frames, 0);
   const estimatedSeconds = rounds.reduce((sum, r) => sum + r.durationSec, 0) + 15;
 
+  // Compute cumulative scoreboard for multiplayer matches
+  let scoreboard = null;
+  if (!singleplayer) {
+    const rawRounds = replay.replay?.rounds || replay.rounds || [];
+    const leaderboard = replay.replay?.leaderboard || replay.leaderboard || [];
+    const p1Name = (players[0] || 'PLAYER 1').toUpperCase();
+    const p2Name = (players[1] || 'PLAYER 2').toUpperCase();
+    const maxWins = Math.max(0, ...leaderboard.map((p) => Number(p.wins) || 0));
+    const modeLabel = mode === 'league' ? 'TETRA LEAGUE' : String(mode || 'VERSUS').toUpperCase();
+    const title = maxWins > 0 ? `${modeLabel} FT${maxWins}` : modeLabel;
+
+    let s1 = 0;
+    let s2 = 0;
+    const perRound = [];
+    for (const roundEntries of rawRounds) {
+      const entries = Array.isArray(roundEntries) ? roundEntries : [roundEntries];
+      perRound.push({ s1, s2 });
+      const e1 = entries.find((e) => (e.username || '').toUpperCase() === p1Name) || entries[0];
+      const e2 = entries.find((e) => (e.username || '').toUpperCase() === p2Name) || entries[1];
+      if (e1?.alive && !e2?.alive) s1++;
+      else if (e2?.alive && !e1?.alive) s2++;
+    }
+    scoreboard = { title, p1Name, p2Name, perRound };
+  }
+
   return {
     path: absPath,
     filename: path.basename(absPath),
@@ -82,6 +107,7 @@ async function readReplay(filePath) {
     roundCount: rounds.length,
     totalFrames,
     estimatedSeconds,
+    scoreboard,
     replay,
   };
 }
