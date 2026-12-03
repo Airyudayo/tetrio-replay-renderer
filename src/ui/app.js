@@ -12,7 +12,7 @@ const pickOutputBtn = document.getElementById('pickOutputBtn');
 const resSelect = document.getElementById('resSelect');
 const fpsSelect = document.getElementById('fpsSelect');
 const graphicsSelect = document.getElementById('graphicsSelect');
-const roundsSelect = document.getElementById('roundsSelect');
+const roundsInput = document.getElementById('roundsInput');
 const bgOpacityRange = document.getElementById('bgOpacityRange');
 const bgOpacityVal = document.getElementById('bgOpacityVal');
 const boardOpacityRange = document.getElementById('boardOpacityRange');
@@ -71,7 +71,7 @@ previewSeek.addEventListener('input', () => {
 });
 
 previewUseRoundBtn.addEventListener('click', () => {
-  roundsSelect.value = String(Number(previewRoundSelect.value) + 1);
+  roundsInput.value = String(Number(previewRoundSelect.value) + 1);
 });
 
 let selectedReplayPath = null;
@@ -128,19 +128,6 @@ async function loadReplayFile(filePath) {
 
     if (!outputInput.value.trim()) {
       outputInput.value = info.path.replace(/\.(ttrm?|json)$/i, '') + '.mp4';
-    }
-
-    // Populate Rounds dropdown from replay
-    roundsSelect.innerHTML = '';
-    const allOpt = document.createElement('option');
-    allOpt.value = '';
-    allOpt.textContent = info.roundCount > 1 ? `All Rounds (${info.roundCount})` : 'All Rounds (1)';
-    roundsSelect.appendChild(allOpt);
-    for (let i = 1; i <= info.roundCount; i++) {
-      const opt = document.createElement('option');
-      opt.value = String(i);
-      opt.textContent = `Round ${i}`;
-      roundsSelect.appendChild(opt);
     }
 
     // Populate lightweight 2D replay preview
@@ -235,7 +222,7 @@ renderBtn.addEventListener('click', async () => {
       width,
       height,
       fps: Number(fpsSelect.value),
-      roundsSpec: roundsSelect.value,
+      roundsSpec: roundsInput.value.trim(),
       appearancePath: appearanceInput.value.trim(),
       graphicsPreset: graphicsSelect.value,
       bgOpacity: Number(bgOpacityRange.value),
