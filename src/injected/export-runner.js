@@ -168,6 +168,15 @@ window.__runReplayExport = async function ({
         break;
       }
 
+      if (!singleplayer && started && dataReplayEl) {
+        const curSpans = [...dataReplayEl.querySelectorAll(':scope > span')].map((el) => el.textContent);
+        const curRound = Number(curSpans[2] || dataReplayEl.textContent?.match(/round\s+(\d+)/i)?.[1] || roundNum);
+        if (curRound !== roundNum) {
+          roundFinished = true;
+          break;
+        }
+      }
+
       // Let microtasks settle deterministically
       for (let s = 0; s < 8; s++) await Promise.resolve();
 
