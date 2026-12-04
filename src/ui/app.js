@@ -69,7 +69,13 @@ const outputInput = document.getElementById('outputInput');
 const pickOutputBtn = document.getElementById('pickOutputBtn');
 const resSelect = document.getElementById('resSelect');
 const fpsSelect = document.getElementById('fpsSelect');
-const roundsInput = document.getElementById('roundsInput');
+const roundsDropdown = document.getElementById('roundsDropdown');
+const roundsDropdownBtn = document.getElementById('roundsDropdownBtn');
+const roundsSummary = document.getElementById('roundsSummary');
+const roundsDropdownMenu = document.getElementById('roundsDropdownMenu');
+const roundsAllBtn = document.getElementById('roundsAllBtn');
+const roundsNoneBtn = document.getElementById('roundsNoneBtn');
+const roundsChecklist = document.getElementById('roundsChecklist');
 const countdownCheck = document.getElementById('countdownCheck');
 const scoreboardCheck = document.getElementById('scoreboardCheck');
 const headerCheck = document.getElementById('headerCheck');
@@ -165,9 +171,90 @@ resetEngineBtn.addEventListener('click', () => {
 let selectedReplayPath = null;
 let lastOutputPath = null;
 let busy = false;
+let totalReplayRounds = 0;
+
+function getSelectedRoundsSpec() {
+  const boxes = [...roundsChecklist.querySelectorAll('input[type="checkbox"]')];
+  if (boxes.length === 0) return '';
+  const checked = boxes.filter((b) => b.checked).map((b) => b.value);
+  if (checked.length === 0 || checked.length === boxes.length) return '';
+  return checked.join(',');
+}
+
+function updateRoundsSummary() {
+  const boxes = [...roundsChecklist.querySelectorAll('input[type="checkbox"]')];
+  if (boxes.length === 0) {
+    roundsSummary.textContent = 'All Rounds';
+    return;
+  }
+  const checked = boxes.filter((b) => b.checked).map((b) => b.value);
+  if (checked.length === boxes.length) {
+    roundsSummary.textContent = `All (${boxes.length})`;
+  } else if (checked.length === 0) {
+    roundsSummary.textContent = 'None selected';
+  } else if (checked.length === 1) {
+    roundsSummary.textContent = `Round ${checked[0]}`;
+  } else {
+    roundsSummary.textContent = `Rounds ${checked.join(', ')}`;
+  }
+}
+
+function populateRoundsChecklist(roundCount) {
+  totalReplayRounds = roundCount;
+  roundsChecklist.innerHTML = '';
+  for (let i = 1; i <= roundCount; i++) {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = String(i);
+    cb.checked = true;
+    cb.addEventListener('change', () => {
+      updateRoundsSummary();
+      updateButtons();
+    });
+    const span = document.createElement('span');
+    span.textContent = `Round ${i}`;
+    label.appendChild(cb);
+    label.appendChild(span);
+    roundsChecklist.appendChild(label);
+  }
+  roundsDropdownBtn.disabled = roundCount <= 0;
+  updateRoundsSummary();
+}
+
+roundsDropdownBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  roundsDropdownMenu.classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  if (!roundsDropdown.contains(e.target)) {
+    roundsDropdownMenu.classList.add('hidden');
+  }
+});
+
+roundsAllBtn.addEventListener('click', () => {
+  roundsChecklist.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.checked = true;
+  });
+  updateRoundsSummary();
+  updateButtons();
+});
+
+roundsNoneBtn.addEventListener('click', () => {
+  roundsChecklist.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.checked = false;
+  });
+  updateRoundsSummary();
+  updateButtons();
+});
 
 function updateButtons() {
-  renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim();
+  const anyRoundSelected =
+    totalReplayRounds === 0 ||
+    roundsChecklist.querySelectorAll('input[type="checkbox"]:checked').length > 0;
+  renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim() || !anyRoundSelected;
   setupBtn.disabled = busy;
   stopBtn.classList.toggle('hidden', !busy);
   stopBtn.disabled = !busy;
@@ -198,6 +285,7 @@ async function loadReplayFile(filePath) {
     if (!outputInput.value.trim()) {
       outputInput.value = info.path.replace(/\.(ttrm?|json)$/i, '') + '.mp4';
     }
+    populateRoundsChecklist(info.roundCount || 1);
     statusText.textContent = 'Replay loaded and ready to render.';
     updateButtons();
   } catch (err) {
@@ -314,7 +402,7 @@ renderBtn.addEventListener('click', async () => {
       width,
       height,
       fps: Number(fpsSelect.value),
-      roundsSpec: roundsInput.value.trim(),
+      roundsSpec: getSelectedRoundsSpec(),
       appearancePath: appearanceInput.value.trim(),
       graphicsPreset: graphicsSelect.value,
       bgOpacity: Number(bgOpacityRange.value),
