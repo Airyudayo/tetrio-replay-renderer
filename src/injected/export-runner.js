@@ -9,6 +9,8 @@ window.__runReplayExport = async function ({
   maxSeconds,
   selectedRounds,
   showHeader = false,
+  showScoreboard = true,
+  scoreboard = null,
   roundCount = 1,
   bgOpacity = 100,
   countdown = true,
@@ -65,121 +67,126 @@ window.__runReplayExport = async function ({
   window.__timeline.restartOrigin();
   window.__offlineSfx.length = 0;
 
-  startEl.click();
+  // Determine target rounds to render
+  const targetRounds =
+    Array.isArray(selectedRounds) && selectedRounds.length > 0
+      ? selectedRounds
+      : Array.from({ length: Math.max(1, roundCount) }, (_, idx) => idx + 1);
 
-  // Step only until the replay view opens (#replay is visible), BEFORE the 3-2-1-GO countdown plays
-  for (let i = 0; i < 120; i++) {
-    window.__timeline.step(1000 / 60);
-    await Promise.resolve();
-    const replayEl = document.getElementById('replay');
-    if (replayEl && !replayEl.classList.contains('hidden')) break;
-  }
-
-  // Wait for any initial BGM decoding jobs
-  if (window.__offlineBgmJobs?.size) {
-    await Promise.allSettled([...window.__offlineBgmJobs]);
-  }
-
-  // Record exact audio timeline offset right before frame 0 (includes full 3-2-1-GO countdown)
-  const audioOriginSec = window.__timeline.seconds;
-
-  // Detach Pixi's automatic render so we render deterministically once per output frame
-  native.app.ticker.remove(native.app.render, native.app);
-  native.app.renderer.clearBeforeRender = true;
-  if (native.foreground?.renderer) {
-    native.foreground.renderer.clearBeforeRender = true;
-  }
-
+  let pixiDetached = false;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
+
+  // Lightweight 320x180 preview canvas for real-time Media Encoder-style monitor
+  const previewCanvas = document.createElement('canvas');
+  previewCanvas.width = 320;
+  previewCanvas.height = 180;
+  const previewCtx = previewCanvas.getContext('2d', { alpha: false });
+
   const dataReplayEl = document.getElementById('data_replay');
   const font = dataReplayEl ? getComputedStyle(dataReplayEl).fontFamily : 'sans-serif';
 
   // Stream raw RGBA frames directly to FFmpeg stdin (zero temp video file, exact 60fps & duration)
-  const useWebCodecs = false;
   bridge.notifyEncoderMode('ffmpeg-pipe');
 
-  // 4. Simulation & Frame Capture Loop
+  // 4. Simulation & Frame Capture Loop across all selected rounds
   const soloGames = singleplayer ? [native.soloReplay] : null;
-  const selection = Array.isArray(selectedRounds) && selectedRounds.length > 0 ? new Set(selectedRounds) : null;
-  const lastSelected = selection ? Math.max(...selection) : null;
-  const maxFrames = Math.ceil(maxSeconds * fps);
-
-  let count = 0;
-  let encodedCount = 0;
-  let simulationSteps = 0;
-  let started = false;
-  let finished = false;
-  let activeRound = null;
-  let roundStartFrame = 0;
-  let timelineRound = null;
+  const maxFramesPerRound = Math.ceil(maxSeconds * fps);
   const roundRanges = [];
-
-  let simRoundStartFrame = 0;
-
   const wallStart = window.__timeline.wallNow();
 
-  for (let i = 0; i < maxFrames; i++) {
-    // Simulate game at fixed 60 Hz
-    const targetStep = Math.round(((i + 1) * 60) / fps);
-    while (simulationSteps < targetStep) {
+  let encodedCount = 0;
+  let totalSimFrames = 0;
+  let finishedAll = true;
+
+  for (let rIdx = 0; rIdx < targetRounds.length; rIdx++) {
+    const roundNum = targetRounds[rIdx];
+
+    if (!singleplayer) {
+      let roundBtn = null;
+      for (let w = 0; w < 120; w++) {
+        const btns = document.querySelectorAll('#multilog .multilog_result');
+        const candidate = btns[roundNum - 1];
+        if (candidate && candidate.offsetParent !== null) {
+          roundBtn = candidate;
+          break;
+        }
+        window.__timeline.step(1000 / 60);
+        await Promise.resolve();
+      }
+      if (!roundBtn) {
+        throw new Error(`Could not find replay button for round ${roundNum}.`);
+      }
+      roundBtn.click();
+    } else {
+      startEl.click();
+    }
+
+    // Step only until the replay view opens (#replay is visible), BEFORE the countdown plays
+    for (let i = 0; i < 120; i++) {
       window.__timeline.step(1000 / 60);
-      simulationSteps++;
+      await Promise.resolve();
+      const replayEl = document.getElementById('replay');
+      if (replayEl && !replayEl.classList.contains('hidden')) break;
     }
 
-    const games = soloGames || native.games;
-    const rt = document.getElementById('replaytools');
-    if (
-      (games && games.length > 0) ||
-      (rt && !rt.classList.contains('disabled') && !rt.classList.contains('hidden'))
-    ) {
-      started = true;
+    // Wait for any BGM decoding jobs for this round
+    if (window.__offlineBgmJobs?.size) {
+      await Promise.allSettled([...window.__offlineBgmJobs]);
     }
 
-    if (started && rt && rt.classList.contains('hidden')) {
-      finished = true;
-      break;
-    }
-
-    // Let microtasks settle deterministically
-    for (let s = 0; s < 8; s++) await Promise.resolve();
-
-    const spans = dataReplayEl
-      ? [...dataReplayEl.querySelectorAll(':scope > span')].map((el) => el.textContent)
-      : [];
-    const roundFromText = dataReplayEl?.textContent?.match(/round\s+(\d+)/i)?.[1];
-    const currentRound = Number(spans[2] || roundFromText || 1);
-    const shouldRender = !selection || selection.has(currentRound);
-
-    if (lastSelected !== null && currentRound > lastSelected) {
-      finished = true;
-      break;
-    }
-
-    if (currentRound !== timelineRound) {
-      if (timelineRound !== null && activeRound !== null) {
-        roundRanges.push({
-          round: activeRound,
-          startFrame: roundStartFrame,
-          endFrame: encodedCount,
-          simStartFrame: simRoundStartFrame,
-          simEndFrame: count,
-        });
+    if (!pixiDetached) {
+      native.app.ticker.remove(native.app.render, native.app);
+      native.app.renderer.clearBeforeRender = true;
+      if (native.foreground?.renderer) {
+        native.foreground.renderer.clearBeforeRender = true;
       }
-      timelineRound = currentRound;
-      if (shouldRender) {
-        activeRound = currentRound;
-        roundStartFrame = encodedCount;
-        simRoundStartFrame = count;
-      } else {
-        activeRound = null;
-      }
+      pixiDetached = true;
     }
 
-    if (shouldRender) {
-      // Apply background opacity to the bottom-most Pixi background container if present
+    const roundStartFrame = encodedCount;
+    const audioStartSec = window.__timeline.seconds;
+    let started = false;
+    let roundFinished = false;
+    let simulationSteps = 0;
+
+    for (let i = 0; i < maxFramesPerRound; i++) {
+      // Simulate game at fixed 60 Hz
+      const targetStep = Math.round(((i + 1) * 60) / fps);
+      while (simulationSteps < targetStep) {
+        window.__timeline.step(1000 / 60);
+        simulationSteps++;
+        totalSimFrames++;
+      }
+
+      const games = soloGames || native.games;
+      const rt = document.getElementById('replaytools');
+      if (
+        (games && games.length > 0) ||
+        (rt && !rt.classList.contains('disabled') && !rt.classList.contains('hidden'))
+      ) {
+        started = true;
+      }
+
+      if (started && rt && rt.classList.contains('hidden')) {
+        roundFinished = true;
+        break;
+      }
+
+      if (!singleplayer && started && dataReplayEl) {
+        const curSpans = [...dataReplayEl.querySelectorAll(':scope > span')].map((el) => el.textContent);
+        const curRound = Number(curSpans[2] || dataReplayEl.textContent?.match(/round\s+(\d+)/i)?.[1] || roundNum);
+        if (curRound !== roundNum) {
+          roundFinished = true;
+          break;
+        }
+      }
+
+      // Let microtasks settle deterministically
+      for (let s = 0; s < 8; s++) await Promise.resolve();
+
       if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
         native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
       }
@@ -217,10 +224,85 @@ window.__runReplayExport = async function ({
         );
       }
 
+      if (showScoreboard && scoreboard && !singleplayer) {
+        const scores = scoreboard.perRound?.[roundNum - 1] || { s1: 0, s2: 0 };
+        const cx = width / 2;
+        const scale = height / 1080;
+        const titleY = Math.round(24 * scale);
+        const boxW = Math.round(44 * scale);
+        const boxH = Math.round(46 * scale);
+        const boxY = Math.round(32 * scale);
+        const gapHalf = Math.round(14 * scale);
+        const barW = Math.round(210 * scale);
+
+        ctx.save();
+        ctx.textBaseline = 'middle';
+
+        // Title: e.g. TETRA LEAGUE FT5
+        ctx.textAlign = 'center';
+        ctx.font = `bold ${Math.round(16 * scale)}px ${font}`;
+        ctx.fillStyle = 'rgba(0,0,0,0.75)';
+        ctx.fillText(scoreboard.title, cx + 1, titleY + 1);
+        ctx.fillStyle = '#d1d5db';
+        ctx.fillText(scoreboard.title, cx, titleY);
+
+        // Left gradient bar (blue)
+        const leftGrad = ctx.createLinearGradient(cx - gapHalf - boxW - barW, 0, cx - gapHalf - boxW, 0);
+        leftGrad.addColorStop(0, 'rgba(6, 14, 34, 0)');
+        leftGrad.addColorStop(1, 'rgba(10, 25, 62, 0.85)');
+        ctx.fillStyle = leftGrad;
+        ctx.fillRect(cx - gapHalf - boxW - barW, boxY + 4 * scale, barW, boxH - 8 * scale);
+
+        // Right gradient bar (red)
+        const rightGrad = ctx.createLinearGradient(cx + gapHalf + boxW, 0, cx + gapHalf + boxW + barW, 0);
+        rightGrad.addColorStop(0, 'rgba(62, 12, 12, 0.85)');
+        rightGrad.addColorStop(1, 'rgba(34, 6, 6, 0)');
+        ctx.fillStyle = rightGrad;
+        ctx.fillRect(cx + gapHalf + boxW, boxY + 4 * scale, barW, boxH - 8 * scale);
+
+        // Player 1 name (blue)
+        ctx.textAlign = 'right';
+        ctx.font = `bold ${Math.round(18 * scale)}px ${font}`;
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillText(scoreboard.p1Name, cx - gapHalf - boxW - 12 * scale, boxY + boxH / 2);
+
+        // Player 2 name (red)
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText(scoreboard.p2Name, cx + gapHalf + boxW + 12 * scale, boxY + boxH / 2);
+
+        // Score boxes
+        const radius = Math.round(5 * scale);
+        ctx.fillStyle = '#15429e';
+        ctx.beginPath();
+        ctx.roundRect(cx - gapHalf - boxW, boxY, boxW, boxH, radius);
+        ctx.fill();
+
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath();
+        ctx.roundRect(cx + gapHalf, boxY, boxW, boxH, radius);
+        ctx.fill();
+
+        // Score numbers & dash
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.round(30 * scale)}px ${font}`;
+        ctx.fillText(String(scores.s1), cx - gapHalf - boxW / 2, boxY + boxH / 2 + 1 * scale);
+        ctx.fillText(String(scores.s2), cx + gapHalf + boxW / 2, boxY + boxH / 2 + 1 * scale);
+
+        ctx.fillStyle = '#9ca3af';
+        ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
+        ctx.fillText('-', cx, boxY + boxH / 2);
+        ctx.restore();
+      }
+
       if (showHeader) {
+        const spans = dataReplayEl
+          ? [...dataReplayEl.querySelectorAll(':scope > span')].map((el) => el.textContent)
+          : [];
         const label = singleplayer
           ? spans.filter(Boolean).join(' · ')
-          : `${spans[0] || ''} VS ${spans[1] || ''}${currentRound ? ` · ROUND ${currentRound} / ${roundCount}` : ''}`;
+          : `${spans[0] || ''} VS ${spans[1] || ''} · ROUND ${roundNum} / ${roundCount}`;
         ctx.fillStyle = '#080808dd';
         ctx.fillRect(0, 0, width, height * 0.055);
         ctx.fillStyle = '#ff8a00';
@@ -233,55 +315,53 @@ window.__runReplayExport = async function ({
 
       const imgData = ctx.getImageData(0, 0, width, height);
       await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
-
       encodedCount++;
+
+      const previewInterval = Math.max(10, Math.round(fps / 4));
+      if (i % previewInterval === 0) {
+        const elapsedWall = (window.__timeline.wallNow() - wallStart) / 1000;
+        const renderedSec = encodedCount / fps;
+        previewCtx.drawImage(canvas, 0, 0, 320, 180);
+        const previewDataUrl = previewCanvas.toDataURL('image/jpeg', 0.65);
+        bridge.sendProgress({
+          stage: `Rendering round ${roundNum}/${roundCount} (${renderedSec.toFixed(1)}s)`,
+          progress: Math.min(0.88, 0.08 + 0.8 * ((rIdx + 0.5) / targetRounds.length)),
+          renderedSeconds: renderedSec,
+          frame: encodedCount,
+          speed: elapsedWall > 0.1 ? renderedSec / elapsedWall : 0,
+          round: roundNum,
+          totalRounds: roundCount,
+          previewDataUrl,
+        });
+        await window.__timeline.yield();
+      }
     }
 
-    count++;
-
-    if (i % Math.max(1, Math.round(fps / 2)) === 0) {
-      const elapsedWall = (window.__timeline.wallNow() - wallStart) / 1000;
-      const renderedSec = encodedCount / fps;
-      bridge.sendProgress({
-        stage: `Rendering round ${currentRound}/${roundCount} (${renderedSec.toFixed(1)}s)`,
-        progress: Math.min(0.88, 0.08 + 0.8 * (count / Math.max(1, maxFrames))),
-        renderedSeconds: renderedSec,
-        speed: elapsedWall > 0.1 ? renderedSec / elapsedWall : 0,
-        round: currentRound,
-      });
-      await window.__timeline.yield();
-    }
-  }
-
-  if (activeRound !== null) {
+    const audioEndSec = window.__timeline.seconds;
     roundRanges.push({
-      round: activeRound,
+      round: roundNum,
       startFrame: roundStartFrame,
       endFrame: encodedCount,
-      simStartFrame: simRoundStartFrame,
-      simEndFrame: count,
+      audioStartSec,
+      audioEndSec,
     });
+    if (!roundFinished) finishedAll = false;
   }
 
-  // 5. Render offline audio (BGM + SFX)
+  // 5. Render offline audio (BGM + SFX) aligned per round
   bridge.sendProgress({ stage: 'Mixing BGM & SFX audio...', progress: 0.9 });
-  const totalDurationSec = Math.max(0.1, audioOriginSec + count / fps);
+  const totalTimelineSec = Math.max(0.1, window.__timeline.seconds + 0.1);
   const audioCtx = window.__offlinePrimaryAudioCtx || native.audio?._context;
   let sampleRate = 48000;
 
   if (audioCtx && typeof audioCtx.__renderOfflineMix === 'function') {
-    const mix = await audioCtx.__renderOfflineMix(totalDurationSec);
+    const mix = await audioCtx.__renderOfflineMix(totalTimelineSec);
     sampleRate = mix.sampleRate;
 
-    const rangesToWrite =
-      roundRanges.length > 0
-        ? roundRanges
-        : [{ simStartFrame: 0, simEndFrame: encodedCount }];
-
     const chunkSize = 16384;
-    for (const rr of rangesToWrite) {
-      const startSample = Math.max(0, Math.round((audioOriginSec + rr.simStartFrame / fps) * sampleRate));
-      const endSample = Math.min(mix.totalSamples, Math.round((audioOriginSec + rr.simEndFrame / fps) * sampleRate));
+    for (const rr of roundRanges) {
+      const startSample = Math.max(0, Math.round(rr.audioStartSec * sampleRate));
+      const endSample = Math.min(mix.totalSamples, Math.round(rr.audioEndSec * sampleRate));
       for (let offset = startSample; offset < endSample; offset += chunkSize) {
         const len = Math.min(chunkSize, endSample - offset);
         const interleaved = new Float32Array(len * 2);
@@ -296,14 +376,13 @@ window.__runReplayExport = async function ({
 
   return {
     encodedFrames: encodedCount,
-    totalSimulatedFrames: count,
+    totalSimulatedFrames: totalSimFrames,
     fps,
     sampleRate,
-    finished,
+    finished: finishedAll,
     roundRanges,
     sfxCount: window.__offlineSfx?.length || 0,
     bgmOpsCount: window.__offlineBgmOps?.length || 0,
   };
 };
 true;
-

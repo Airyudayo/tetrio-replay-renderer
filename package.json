@@ -1,6 +1,6 @@
 {
   "name": "tetrio-replay-renderer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Render TETR.IO replays (.ttr, .ttrm) to MP4 using TETR.IO's native WebGL/Pixi engine with replay tool UI removed.",
   "main": "src/main.js",
   "scripts": {
@@ -9,4 +9,3 @@
   },
   "license": "MIT"
 }
-

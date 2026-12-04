@@ -32,6 +32,7 @@ function parseCliArgs(argv) {
     boardOpacity: 85,
     countdown: true,
     header: false,
+    scoreboard: true,
     splitRounds: false,
     setupOnly: false,
   };
@@ -50,6 +51,8 @@ function parseCliArgs(argv) {
     else if (a === '--board-opacity') opts.boardOpacity = Number(rest[++i]);
     else if (a === '--no-countdown') opts.countdown = false;
     else if (a === '--countdown') opts.countdown = true;
+    else if (a === '--no-scoreboard') opts.scoreboard = false;
+    else if (a === '--scoreboard') opts.scoreboard = true;
     else if (a === '--header') opts.header = true;
     else if (a === '--split-rounds') opts.splitRounds = true;
     else if (a === '--setup') opts.setupOnly = true;
@@ -82,6 +85,7 @@ Options:
   --bg-opacity <0..100>   Background opacity percentage (default: 100)
   --board-opacity <0..100> Board opacity percentage (default: 85)
   --no-countdown      Skip 3-2-1 countdown (still shows GO!)
+  --no-scoreboard     Hide match scoreboard overlay
   --header            Draw minimal match info header bar
   --split-rounds      Also export individual round clips
 `);
@@ -118,6 +122,7 @@ Options:
     boardOpacity: opts.boardOpacity,
     countdown: opts.countdown,
     showHeader: opts.header,
+    showScoreboard: opts.scoreboard,
     splitRounds: opts.splitRounds,
     onProgress: (p) => {
       const now = Date.now();

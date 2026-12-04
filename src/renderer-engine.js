@@ -45,8 +45,10 @@ async function renderReplay({
   graphicsPreset = 'high',
   bgOpacity = 100,
   boardOpacity = 85,
+  engineSettings = null,
   countdown = true,
   showHeader = false,
+  showScoreboard = true,
   splitRounds = false,
   signal = null,
   onProgress = () => {},
@@ -114,7 +116,7 @@ async function renderReplay({
     });
   });
 
-  const videoOverrides = {};
+  const videoOverrides = { ...(engineSettings || {}) };
   if (Number(bgOpacity) === 0) videoOverrides.nobg = true;
   if (typeof boardOpacity === 'number' && !Number.isNaN(boardOpacity)) {
     videoOverrides.boardopacity = Math.max(0, Math.min(1, boardOpacity / 100));
@@ -210,6 +212,8 @@ async function renderReplay({
         maxSeconds: parsed.estimatedSeconds,
         selectedRounds,
         showHeader,
+        showScoreboard: Boolean(showScoreboard),
+        scoreboard: parsed.scoreboard,
         roundCount: parsed.roundCount,
         bgOpacity: Number(bgOpacity),
         countdown: Boolean(countdown),
