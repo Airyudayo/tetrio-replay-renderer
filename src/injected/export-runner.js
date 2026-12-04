@@ -78,6 +78,13 @@ window.__runReplayExport = async function ({
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
+
+  // Lightweight 320x180 preview canvas for real-time Media Encoder-style monitor
+  const previewCanvas = document.createElement('canvas');
+  previewCanvas.width = 320;
+  previewCanvas.height = 180;
+  const previewCtx = previewCanvas.getContext('2d', { alpha: false });
+
   const dataReplayEl = document.getElementById('data_replay');
   const font = dataReplayEl ? getComputedStyle(dataReplayEl).fontFamily : 'sans-serif';
 
@@ -310,15 +317,21 @@ window.__runReplayExport = async function ({
       await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
       encodedCount++;
 
-      if (i % Math.max(1, Math.round(fps / 2)) === 0) {
+      const previewInterval = Math.max(10, Math.round(fps / 4));
+      if (i % previewInterval === 0) {
         const elapsedWall = (window.__timeline.wallNow() - wallStart) / 1000;
         const renderedSec = encodedCount / fps;
+        previewCtx.drawImage(canvas, 0, 0, 320, 180);
+        const previewDataUrl = previewCanvas.toDataURL('image/jpeg', 0.65);
         bridge.sendProgress({
           stage: `Rendering round ${roundNum}/${roundCount} (${renderedSec.toFixed(1)}s)`,
           progress: Math.min(0.88, 0.08 + 0.8 * ((rIdx + 0.5) / targetRounds.length)),
           renderedSeconds: renderedSec,
+          frame: encodedCount,
           speed: elapsedWall > 0.1 ? renderedSec / elapsedWall : 0,
           round: roundNum,
+          totalRounds: roundCount,
+          previewDataUrl,
         });
         await window.__timeline.yield();
       }

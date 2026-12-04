@@ -1,5 +1,38 @@
+// Tabs & Settings Modal
+const tabBtns = document.querySelectorAll('.tab-btn');
+const tabPanels = document.querySelectorAll('.tab-panel');
+const settingsBtn = document.getElementById('settingsBtn');
+const settingsModal = document.getElementById('settingsModal');
+const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+const doneSettingsBtn = document.getElementById('doneSettingsBtn');
+
+for (const btn of tabBtns) {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
+  });
+}
+
+function toggleSettings(open) {
+  settingsModal.classList.toggle('hidden', !open);
+}
+settingsBtn.addEventListener('click', () => toggleSettings(true));
+closeSettingsBtn.addEventListener('click', () => toggleSettings(false));
+doneSettingsBtn.addEventListener('click', () => toggleSettings(false));
+settingsModal.addEventListener('click', (e) => {
+  if (e.target === settingsModal) toggleSettings(false);
+});
+
+// Client & Appearance Settings
 const clientBadge = document.getElementById('clientBadge');
+const cachePathInput = document.getElementById('cachePathInput');
 const setupBtn = document.getElementById('setupBtn');
+const appearanceInput = document.getElementById('appearanceInput');
+const pickAppearanceBtn = document.getElementById('pickAppearanceBtn');
+const clearAppearanceBtn = document.getElementById('clearAppearanceBtn');
+
+// Render Tab Elements
 const dropZone = document.getElementById('dropZone');
 const pickReplayBtn = document.getElementById('pickReplayBtn');
 const replayMeta = document.getElementById('replayMeta');
@@ -11,68 +44,97 @@ const outputInput = document.getElementById('outputInput');
 const pickOutputBtn = document.getElementById('pickOutputBtn');
 const resSelect = document.getElementById('resSelect');
 const fpsSelect = document.getElementById('fpsSelect');
-const graphicsSelect = document.getElementById('graphicsSelect');
 const roundsInput = document.getElementById('roundsInput');
-const bgOpacityRange = document.getElementById('bgOpacityRange');
-const bgOpacityVal = document.getElementById('bgOpacityVal');
-const boardOpacityRange = document.getElementById('boardOpacityRange');
-const boardOpacityVal = document.getElementById('boardOpacityVal');
-const appearanceInput = document.getElementById('appearanceInput');
-const pickAppearanceBtn = document.getElementById('pickAppearanceBtn');
 const countdownCheck = document.getElementById('countdownCheck');
 const scoreboardCheck = document.getElementById('scoreboardCheck');
 const headerCheck = document.getElementById('headerCheck');
 const splitRoundsCheck = document.getElementById('splitRoundsCheck');
+
+// Live Render Monitor Elements
+const encoderBadge = document.getElementById('encoderBadge');
+const livePreviewImg = document.getElementById('livePreviewImg');
+const livePreviewPlaceholder = document.getElementById('livePreviewPlaceholder');
+const teleFrame = document.getElementById('teleFrame');
+const teleTime = document.getElementById('teleTime');
+const teleRound = document.getElementById('teleRound');
+const teleSpeed = document.getElementById('teleSpeed');
 const statusText = document.getElementById('statusText');
-const speedText = document.getElementById('speedText');
+const pctText = document.getElementById('pctText');
 const progressBar = document.getElementById('progressBar');
 const renderBtn = document.getElementById('renderBtn');
 const stopBtn = document.getElementById('stopBtn');
 const openFolderBtn = document.getElementById('openFolderBtn');
 
-const previewCard = document.getElementById('previewCard');
-const previewCanvas = document.getElementById('previewCanvas');
-const previewRoundSelect = document.getElementById('previewRoundSelect');
-const previewUseRoundBtn = document.getElementById('previewUseRoundBtn');
-const previewSpeedSelect = document.getElementById('previewSpeedSelect');
-const previewPlayBtn = document.getElementById('previewPlayBtn');
-const previewSeek = document.getElementById('previewSeek');
-const previewTime = document.getElementById('previewTime');
+// Engine Tab Elements (Graphics + Gameplay)
+const graphicsSelect = document.getElementById('graphicsSelect');
+const bgOpacityRange = document.getElementById('bgOpacityRange');
+const bgOpacityVal = document.getElementById('bgOpacityVal');
+const boardOpacityRange = document.getElementById('boardOpacityRange');
+const boardOpacityVal = document.getElementById('boardOpacityVal');
+const gridOpacityRange = document.getElementById('gridOpacityRange');
+const gridOpacityVal = document.getElementById('gridOpacityVal');
+const shadowOpacityRange = document.getElementById('shadowOpacityRange');
+const shadowOpacityVal = document.getElementById('shadowOpacityVal');
+const particlesRange = document.getElementById('particlesRange');
+const particlesVal = document.getElementById('particlesVal');
+const bloomRange = document.getElementById('bloomRange');
+const bloomVal = document.getElementById('bloomVal');
+const chromaRange = document.getElementById('chromaRange');
+const chromaVal = document.getElementById('chromaVal');
+const flashwaveRange = document.getElementById('flashwaveRange');
+const flashwaveVal = document.getElementById('flashwaveVal');
+const bouncinessRange = document.getElementById('bouncinessRange');
+const bouncinessVal = document.getElementById('bouncinessVal');
+const shakinessRange = document.getElementById('shakinessRange');
+const shakinessVal = document.getElementById('shakinessVal');
+const actionTextSelect = document.getElementById('actionTextSelect');
+const colorShadowCheck = document.getElementById('colorShadowCheck');
+const kosCheck = document.getElementById('kosCheck');
+const fireCheck = document.getElementById('fireCheck');
+const spinCheck = document.getElementById('spinCheck');
+const invertCheck = document.getElementById('invertCheck');
+const resetEngineBtn = document.getElementById('resetEngineBtn');
 
-function formatTime(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const rangeBindings = [
+  [bgOpacityRange, bgOpacityVal],
+  [boardOpacityRange, boardOpacityVal],
+  [gridOpacityRange, gridOpacityVal],
+  [shadowOpacityRange, shadowOpacityVal],
+  [particlesRange, particlesVal],
+  [bloomRange, bloomVal],
+  [chromaRange, chromaVal],
+  [flashwaveRange, flashwaveVal],
+  [bouncinessRange, bouncinessVal],
+  [shakinessRange, shakinessVal],
+];
+
+for (const [input, label] of rangeBindings) {
+  input.addEventListener('input', () => {
+    label.textContent = `${input.value}%`;
+  });
 }
 
-const previewPlayer = new window.ReplayPreviewPlayer(previewCanvas, (frame, maxFrame) => {
-  previewSeek.max = String(maxFrame);
-  previewSeek.value = String(frame);
-  previewTime.textContent = `${formatTime(frame / 60)} / ${formatTime(maxFrame / 60)}`;
-  previewPlayBtn.textContent = previewPlayer.playing ? 'Pause' : 'Play';
-});
-
-previewPlayBtn.addEventListener('click', () => {
-  if (previewPlayer.playing) previewPlayer.pause();
-  else previewPlayer.play();
-  previewPlayBtn.textContent = previewPlayer.playing ? 'Pause' : 'Play';
-});
-
-previewRoundSelect.addEventListener('change', async () => {
-  await loadPreviewRound(Number(previewRoundSelect.value));
-});
-
-previewSpeedSelect.addEventListener('change', () => {
-  previewPlayer.speed = Number(previewSpeedSelect.value) || 1;
-});
-
-previewSeek.addEventListener('input', () => {
-  previewPlayer.pause();
-  previewPlayer.seek(Number(previewSeek.value));
-  previewPlayBtn.textContent = 'Play';
-});
-
-previewUseRoundBtn.addEventListener('click', () => {
-  roundsInput.value = String(Number(previewRoundSelect.value) + 1);
+resetEngineBtn.addEventListener('click', () => {
+  graphicsSelect.value = 'high';
+  bgOpacityRange.value = '100';
+  boardOpacityRange.value = '85';
+  gridOpacityRange.value = '10';
+  shadowOpacityRange.value = '15';
+  particlesRange.value = '60';
+  bloomRange.value = '100';
+  chromaRange.value = '50';
+  flashwaveRange.value = '100';
+  bouncinessRange.value = '100';
+  shakinessRange.value = '100';
+  actionTextSelect.value = 'all';
+  colorShadowCheck.checked = false;
+  kosCheck.checked = true;
+  fireCheck.checked = true;
+  spinCheck.checked = true;
+  invertCheck.checked = false;
+  for (const [input, label] of rangeBindings) {
+    label.textContent = `${input.value}%`;
+  }
 });
 
 let selectedReplayPath = null;
@@ -86,34 +148,15 @@ function updateButtons() {
   stopBtn.disabled = !busy;
 }
 
-bgOpacityRange.addEventListener('input', () => {
-  bgOpacityVal.textContent = `${bgOpacityRange.value}%`;
-});
-boardOpacityRange.addEventListener('input', () => {
-  boardOpacityVal.textContent = `${boardOpacityRange.value}%`;
-});
-
 async function refreshClientStatus() {
   const status = await window.api.getClientStatus();
+  cachePathInput.value = status.cacheDir || '';
   if (status.ready) {
-    clientBadge.textContent = 'TETR.IO Engine Cached';
+    clientBadge.textContent = 'Engine Ready';
     clientBadge.className = 'badge badge-ok';
   } else {
-    clientBadge.textContent = 'Engine Not Cached (Setup Needed)';
+    clientBadge.textContent = 'Setup Needed';
     clientBadge.className = 'badge badge-warn';
-  }
-}
-
-async function loadPreviewRound(roundIndex) {
-  if (!selectedReplayPath) return;
-  previewPlayer.pause();
-  previewPlayBtn.textContent = 'Play';
-  previewTime.textContent = 'Loading...';
-  try {
-    const data = await window.api.previewRound(selectedReplayPath, roundIndex);
-    previewPlayer.loadRoundData(data);
-  } catch (err) {
-    previewTime.textContent = `Preview error: ${err.message}`;
   }
 }
 
@@ -130,19 +173,6 @@ async function loadReplayFile(filePath) {
     if (!outputInput.value.trim()) {
       outputInput.value = info.path.replace(/\.(ttrm?|json)$/i, '') + '.mp4';
     }
-
-    // Populate lightweight 2D replay preview
-    previewRoundSelect.innerHTML = '';
-    for (let i = 0; i < info.roundCount; i++) {
-      const opt = document.createElement('option');
-      opt.value = String(i);
-      opt.textContent = `Round ${i + 1}`;
-      previewRoundSelect.appendChild(opt);
-    }
-    // Preview temporarily disabled for troubleshooting
-    previewCard.classList.add('hidden');
-    previewPlayer.pause();
-
     statusText.textContent = 'Replay loaded and ready to render.';
     updateButtons();
   } catch (err) {
@@ -153,9 +183,19 @@ async function loadReplayFile(filePath) {
 window.api.onProgress((data) => {
   if (data.stage) statusText.textContent = data.stage;
   if (typeof data.progress === 'number') {
-    progressBar.style.width = `${Math.round(Math.max(0, Math.min(1, data.progress)) * 100)}%`;
+    const pct = Math.round(Math.max(0, Math.min(1, data.progress)) * 100);
+    progressBar.style.width = `${pct}%`;
+    pctText.textContent = `${pct}%`;
   }
-  speedText.textContent = data.speed ? `${data.speed.toFixed(2)}x` : '';
+  if (typeof data.frame === 'number') teleFrame.textContent = String(data.frame);
+  if (typeof data.renderedSeconds === 'number') teleTime.textContent = `${data.renderedSeconds.toFixed(1)}s`;
+  if (data.round) teleRound.textContent = data.totalRounds ? `${data.round}/${data.totalRounds}` : String(data.round);
+  if (data.speed) teleSpeed.textContent = `${data.speed.toFixed(2)}x`;
+  if (data.previewDataUrl) {
+    livePreviewImg.src = data.previewDataUrl;
+    livePreviewImg.classList.remove('hidden');
+    livePreviewPlaceholder.classList.add('hidden');
+  }
 });
 
 setupBtn.addEventListener('click', async () => {
@@ -204,6 +244,10 @@ pickAppearanceBtn.addEventListener('click', async () => {
   if (file) appearanceInput.value = file;
 });
 
+clearAppearanceBtn.addEventListener('click', () => {
+  appearanceInput.value = '';
+});
+
 outputInput.addEventListener('input', updateButtons);
 
 renderBtn.addEventListener('click', async () => {
@@ -212,9 +256,31 @@ renderBtn.addEventListener('click', async () => {
   updateButtons();
   openFolderBtn.classList.add('hidden');
   progressBar.style.width = '0%';
-  speedText.textContent = '';
+  pctText.textContent = '0%';
+  teleFrame.textContent = '0';
+  teleTime.textContent = '0.0s';
+  teleRound.textContent = '-';
+  teleSpeed.textContent = '-';
+  encoderBadge.textContent = 'RENDERING';
+  encoderBadge.classList.add('live');
 
   const [width, height] = resSelect.value.split('x').map(Number);
+  const engineSettings = {
+    gridopacity: Number(gridOpacityRange.value) / 100,
+    shadowopacity: Number(shadowOpacityRange.value) / 100,
+    particles: Number(particlesRange.value) / 100,
+    bloom: Number(bloomRange.value) / 100,
+    chroma: Number(chromaRange.value) / 100,
+    flashwave: Number(flashwaveRange.value) / 100,
+    bounciness: Number(bouncinessRange.value) / 100,
+    shakiness: Number(shakinessRange.value) / 100,
+    actiontext: actionTextSelect.value,
+    colorshadow: colorShadowCheck.checked,
+    kos: kosCheck.checked,
+    fire: fireCheck.checked,
+    spin: spinCheck.checked,
+    invert: invertCheck.checked,
+  };
 
   try {
     const res = await window.api.startRender({
@@ -228,6 +294,7 @@ renderBtn.addEventListener('click', async () => {
       graphicsPreset: graphicsSelect.value,
       bgOpacity: Number(bgOpacityRange.value),
       boardOpacity: Number(boardOpacityRange.value),
+      engineSettings,
       countdown: countdownCheck.checked,
       showScoreboard: scoreboardCheck.checked,
       showHeader: headerCheck.checked,
@@ -235,9 +302,15 @@ renderBtn.addEventListener('click', async () => {
     });
     lastOutputPath = res.outputPath;
     await refreshClientStatus();
-    statusText.textContent = `Done! Saved ${res.frames} frames (${res.durationSec.toFixed(1)}s) via ${res.encoderMode}.`;
+    teleFrame.textContent = String(res.frames);
+    teleTime.textContent = `${res.durationSec.toFixed(1)}s`;
+    encoderBadge.textContent = 'DONE';
+    encoderBadge.classList.remove('live');
+    statusText.textContent = `Done! Saved ${res.frames} frames (${res.durationSec.toFixed(1)}s).`;
     openFolderBtn.classList.remove('hidden');
   } catch (err) {
+    encoderBadge.textContent = 'STOPPED';
+    encoderBadge.classList.remove('live');
     statusText.textContent = err.message?.includes('stopped') ? 'Render stopped.' : `Render failed: ${err.message}`;
   } finally {
     busy = false;
@@ -257,4 +330,3 @@ openFolderBtn.addEventListener('click', () => {
 
 refreshClientStatus();
 updateButtons();
-
