@@ -26,7 +26,7 @@ Render TETR.IO replays (`.ttr` and `.ttrm`) to `.mp4` using **TETR.IO's native W
    - **Rounds**: Render all rounds or specific rounds (e.g. `1`, `1,3,5`, `2-4`)
    - **Background Opacity / Board Opacity**: Adjust transparency (`0%–100%`)
    - **Appearance**: Optional `.ttc` config or `.tpse` TETR.IO PLUS skin pack
-   - **Countdown**: Toggle `3-2-1` countdown before `GO!` (`GO!` is always shown)
+   - **Countdown**: Toggle `3-2-1` countdown
 4. Click **Render MP4** (or **Stop Render** to cancel anytime).
 
 ### 2. Command Line (CLI)
