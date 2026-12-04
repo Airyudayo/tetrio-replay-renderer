@@ -14,15 +14,15 @@ Inspired by [ttrm2mp4](https://github.com/bulletpikachu/ttrm2mp4), bringing TETR
 ## Installation
 
 ### Windows
-1. Download the latest **Windows ZIP** from the [Releases](../../releases) page.
+1. Download the latest **Windows ZIP** from the [Releases](https://github.com/Airyudayo/tetrio-replay-renderer/releases) page.
 2. Extract the ZIP archive to your preferred directory.
 3. Run `tetrio-replay-renderer.exe` to launch the application.
 
 ### Linux
-1. Download or clone the source code:
+1. Clone the repository:
    ```bash
-   git clone <repository-url>
-   cd <repository-directory>
+   git clone https://github.com/Airyudayo/tetrio-replay-renderer.git
+   cd tetrio-replay-renderer
    ```
 2. Make the startup script executable:
    ```bash
