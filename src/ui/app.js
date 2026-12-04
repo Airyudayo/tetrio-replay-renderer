@@ -199,9 +199,19 @@ function updateRoundsSummary() {
   }
 }
 
-function populateRoundsChecklist(roundCount) {
+function populateRoundsChecklist(roundCount, singleplayer = false) {
   totalReplayRounds = roundCount;
   roundsChecklist.innerHTML = '';
+  roundsDropdownMenu.classList.add('hidden');
+
+  if (singleplayer) {
+    roundsDropdownBtn.disabled = true;
+    roundsSummary.textContent = 'Solo (1)';
+    roundsDropdown.setAttribute('data-tooltip', 'Solo replays (.ttr / 40L / Blitz) only have 1 round.');
+    return;
+  }
+
+  roundsDropdown.removeAttribute('data-tooltip');
   for (let i = 1; i <= roundCount; i++) {
     const label = document.createElement('label');
     label.className = 'check';
@@ -285,7 +295,7 @@ async function loadReplayFile(filePath) {
     if (!outputInput.value.trim()) {
       outputInput.value = info.path.replace(/\.(ttrm?|json)$/i, '') + '.mp4';
     }
-    populateRoundsChecklist(info.roundCount || 1);
+    populateRoundsChecklist(info.roundCount || 1, Boolean(info.singleplayer));
     statusText.textContent = 'Replay loaded and ready to render.';
     updateButtons();
   } catch (err) {
