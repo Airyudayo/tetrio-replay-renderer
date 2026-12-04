@@ -11,13 +11,36 @@ Inspired by [ttrm2mp4](https://github.com/bulletpikachu/ttrm2mp4), bringing TETR
 - `python3`
 - Internet connection on first setup to download and cache TETR.IO's web client (subsequent renders run offline).
 
+## Installation
+
+### Windows
+1. Download the latest **Windows ZIP** from the [Releases](../../releases) page.
+2. Extract the ZIP archive to your preferred directory.
+3. Run `tetrio-replay-renderer.exe` to launch the application.
+
+### Linux
+1. Download or clone the source code:
+   ```bash
+   git clone <repository-url>
+   cd <repository-directory>
+   ```
+2. Make the startup script executable:
+   ```bash
+   chmod +x start.sh
+   ```
+3. Launch the application:
+   ```bash
+   ./start.sh
+   ```
+   
 ## Usage
 
 ### 1. Desktop App (GUI)
 
-```bash
-./start.sh
-```
+**Launch the application:**
+
+- **Windows:** Run `tetrio-replay-renderer.exe`.
+- **Linux:** Run `./start.sh`.
 
 1. Click **Setup / Update Engine** on first use to download and cache the TETR.IO client.
 2. Drag and drop (or browse for) a `.ttr` or `.ttrm` replay file.
