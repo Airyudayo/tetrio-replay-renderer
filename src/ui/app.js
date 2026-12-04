@@ -1,21 +1,46 @@
-// Tabs & Settings Modal
+// Tabs, Sliding Indicator, Theme & Settings Modal
 const tabBtns = document.querySelectorAll('.tab-btn');
 const tabPanels = document.querySelectorAll('.tab-panel');
+const tabIndicator = document.getElementById('tabIndicator');
 const settingsBtn = document.getElementById('settingsBtn');
 const settingsModal = document.getElementById('settingsModal');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
 const doneSettingsBtn = document.getElementById('doneSettingsBtn');
+const themeSelect = document.getElementById('themeSelect');
+
+function moveTabIndicator(btn) {
+  if (!btn || !tabIndicator) return;
+  tabIndicator.style.width = `${btn.offsetWidth}px`;
+  tabIndicator.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+}
+
+function applyTheme(theme) {
+  const mode = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', mode);
+  themeSelect.value = mode;
+  localStorage.setItem('appTheme', mode);
+}
+
+applyTheme(localStorage.getItem('appTheme') || 'dark');
+themeSelect.addEventListener('change', () => applyTheme(themeSelect.value));
 
 for (const btn of tabBtns) {
   btn.addEventListener('click', () => {
     const target = btn.dataset.tab;
     tabBtns.forEach((b) => b.classList.toggle('active', b === btn));
     tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
+    moveTabIndicator(btn);
   });
 }
 
+window.addEventListener('resize', () => {
+  moveTabIndicator(document.querySelector('.tab-btn.active'));
+});
+requestAnimationFrame(() => moveTabIndicator(document.querySelector('.tab-btn.active')));
+
 function toggleSettings(open) {
-  settingsModal.classList.toggle('hidden', !open);
+  settingsModal.classList.toggle('open', open);
+  settingsModal.setAttribute('aria-hidden', open ? 'false' : 'true');
 }
 settingsBtn.addEventListener('click', () => toggleSettings(true));
 closeSettingsBtn.addEventListener('click', () => toggleSettings(false));

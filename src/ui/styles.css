@@ -1,14 +1,41 @@
 :root {
   --bg: #0d0f14;
   --card: #151922;
+  --surface: #0f1219;
+  --surface-alt: #121620;
+  --btn-sec: #222836;
+  --tab-pill: #232a3b;
   --border: #252b3b;
   --text: #e9edf5;
+  --heading: #cbd5e1;
   --muted: #8b95ad;
   --accent: #ff8a00;
   --accent-hover: #ff9f2e;
   --primary: #3b82f6;
   --ok: #22c55e;
   --warn: #eab308;
+  --code-bg: #0b0e14;
+  --code-text: #e2e8f0;
+}
+
+:root[data-theme="light"] {
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --surface: #f8fafc;
+  --surface-alt: #e2e8f0;
+  --btn-sec: #e2e8f0;
+  --tab-pill: #ffffff;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --heading: #1e293b;
+  --muted: #64748b;
+  --accent: #f97316;
+  --accent-hover: #fb923c;
+  --primary: #2563eb;
+  --ok: #16a34a;
+  --warn: #ca8a04;
+  --code-bg: #f8fafc;
+  --code-text: #1e293b;
 }
 
 * {
@@ -21,6 +48,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 .app {
@@ -67,15 +95,31 @@ h1 {
 }
 
 .nav-tabs {
+  position: relative;
   display: flex;
   gap: 4px;
-  background: #121620;
+  background: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 4px;
 }
 
+.tab-indicator {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  height: calc(100% - 8px);
+  width: 0;
+  background: var(--tab-pill);
+  border-radius: 7px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+}
+
 .tab-btn {
+  position: relative;
+  z-index: 1;
   background: transparent;
   color: var(--muted);
   border: none;
@@ -84,7 +128,7 @@ h1 {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: color 0.2s ease;
 }
 
 .tab-btn:hover {
@@ -92,8 +136,7 @@ h1 {
 }
 
 .tab-btn.active {
-  background: #232a3b;
-  color: #fff;
+  color: var(--text);
 }
 
 .top-actions {
@@ -109,10 +152,19 @@ h1 {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  background: #1a1f2b;
+  background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
   cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.25s ease;
+}
+
+#settingsBtn:hover svg {
+  transform: rotate(35deg);
+}
+
+#settingsBtn svg {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .icon-btn:hover {
@@ -145,6 +197,18 @@ h1 {
 
 .tab-panel.active {
   display: block;
+  animation: tabSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tabSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .grid {
@@ -180,7 +244,7 @@ h1 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--heading);
 }
 
 .card-head-row,
@@ -197,7 +261,7 @@ h1 {
   letter-spacing: 0.04em;
   padding: 3px 8px;
   border-radius: 6px;
-  background: #222836;
+  background: var(--btn-sec);
   color: var(--muted);
 }
 
@@ -246,7 +310,7 @@ h1 {
 }
 
 .tele-item {
-  background: #0f1219;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
@@ -290,7 +354,7 @@ h1 {
 }
 
 .meta-box {
-  background: #0f1219;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
@@ -341,7 +405,7 @@ h1 {
 input[type="text"],
 select {
   width: 100%;
-  background: #0f1219;
+  background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 8px;
@@ -406,7 +470,7 @@ input[type="range"] {
 }
 
 .btn-secondary {
-  background: #222836;
+  background: var(--btn-sec);
   color: var(--text);
   border: 1px solid var(--border);
 }
@@ -443,7 +507,7 @@ input[type="range"] {
 
 .progress-track {
   height: 9px;
-  background: #0f1219;
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
   overflow: hidden;
@@ -464,34 +528,51 @@ input[type="range"] {
 .info-text {
   margin: 0;
   line-height: 1.5;
-  color: #cbd5e1;
+  color: var(--heading);
 }
 
 .code-box {
   margin: 0;
-  background: #0b0e14;
+  background: var(--code-bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
   font-size: 12px;
-  color: #e2e8f0;
+  color: var(--code-text);
   overflow-x: auto;
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .modal {
   width: 100%;
   max-width: 540px;
+  transform: scale(0.94) translateY(10px);
+  opacity: 0;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.modal-backdrop.open .modal {
+  transform: scale(1) translateY(0);
+  opacity: 1;
 }
 
 .hidden {
