@@ -579,11 +579,21 @@ window.__runReplayExport = async function ({
       roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
     }
 
-    // Render TETR.IO #results screen with right-to-left slide animation at the end of the final round
+    // Render TETR.IO #results screen (populated by engine DOM) with right-to-left slide animation
     if (isFinalRound) {
       try {
         native.audio?.SePlay?.('showscore');
       } catch {}
+
+      if (singleplayer) {
+        // Step virtual clock ~0.7s so TETR.IO's Si.on("end") 500ms timeout populates #results DOM
+        for (let w = 0; w < 50; w++) {
+          window.__timeline.step(1000 / 60);
+          for (let s = 0; s < 4; s++) await Promise.resolve();
+          const resEl = document.getElementById('results');
+          if (resEl && !resEl.classList.contains('hidden')) break;
+        }
+      }
 
       const resultFrames = Math.round(fps * 4.0);
       const scale = height / 1080;

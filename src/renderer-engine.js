@@ -152,18 +152,7 @@ async function renderReplay({
     });
   };
   const onCapturePageIpc = async () => {
-    if (win.isDestroyed()) return null;
-    try {
-      win.webContents.invalidate();
-      const img = await Promise.race([
-        win.webContents.capturePage(),
-        new Promise((resolve) => setTimeout(() => resolve(null), 1200)),
-      ]);
-      if (!img || img.isEmpty()) return null;
-      return img.toDataURL();
-    } catch {
-      return null;
-    }
+    return null;
   };
 
   ipcMain.on('render:progress', onProgressIpc);
