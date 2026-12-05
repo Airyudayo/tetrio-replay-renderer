@@ -185,13 +185,18 @@ async function renderReplay({
         baseURLForDataURL: 'https://tetr.io/',
       });
       await offWin.webContents.executeJavaScript('document.fonts.ready.then(() => new Promise(r => setTimeout(r, 120)))').catch(() => {});
-      const measuredH = await offWin.webContents
+      const layoutInfo = await offWin.webContents
         .executeJavaScript(`(() => {
           const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
-          return el ? Math.ceil(el.scrollHeight + 24) : ${height};
+          const ml = document.getElementById('multilog');
+          const roundsTop = ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0;
+          return {
+            fullH: el ? Math.ceil(el.scrollHeight + 24) : ${height},
+            roundsTop,
+          };
         })()`)
-        .catch(() => height);
-      const targetH = Math.max(height, Math.min(height * 4, Number(measuredH) || height));
+        .catch(() => ({ fullH: height, roundsTop: 0 }));
+      const targetH = Math.max(height, Math.min(height * 4, Number(layoutInfo.fullH) || height));
       if (targetH > height) {
         latestImage = null;
         offWin.setSize(width, targetH);
@@ -202,7 +207,10 @@ async function renderReplay({
         await new Promise((r) => setTimeout(r, 40));
       }
       if (!latestImage || latestImage.isEmpty()) return null;
-      return latestImage.toDataURL();
+      return {
+        dataUrl: latestImage.toDataURL(),
+        roundsTop: Number(layoutInfo.roundsTop) || 0,
+      };
     } catch {
       return null;
     } finally {

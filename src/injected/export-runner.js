@@ -586,6 +586,7 @@ window.__runReplayExport = async function ({
       } catch {}
 
       let nativeResultImg = null;
+      let resultRoundsTop = 0;
       const targetResultId = singleplayer ? 'results' : 'multilogview';
       // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilogview
       for (let w = 0; w < 50; w++) {
@@ -605,7 +606,7 @@ window.__runReplayExport = async function ({
           .filter((a) => a.name.startsWith('data-'))
           .map((a) => `${a.name}="${String(a.value).replace(/"/g, '&quot;')}"`)
           .join(' ');
-        const dataUrl = await bridge.capturePage({
+        const captured = await bridge.capturePage({
           headHtml,
           htmlClass: document.documentElement.className,
           htmlStyle: document.documentElement.getAttribute('style') || '',
@@ -614,6 +615,8 @@ window.__runReplayExport = async function ({
           bodyDataAttrs,
           resultsHtml: clone.outerHTML,
         });
+        const dataUrl = typeof captured === 'string' ? captured : captured?.dataUrl;
+        resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
         if (dataUrl) {
           nativeResultImg = await new Promise((resolve) => {
             const im = new Image();
@@ -761,7 +764,14 @@ window.__runReplayExport = async function ({
             const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
             scrollY = Math.round(maxScrollY * easeScroll);
           }
-          ctx.drawImage(nativeResultImg, 0, scrollY, width, height, 0, 0, width, height);
+          if (resultRoundsTop > 0 && resultRoundsTop < height) {
+            // Keep player score header pinned at the top, scroll only the #multilog rounds list
+            ctx.drawImage(nativeResultImg, 0, 0, width, resultRoundsTop, 0, 0, width, resultRoundsTop);
+            const viewH = height - resultRoundsTop;
+            ctx.drawImage(nativeResultImg, 0, resultRoundsTop + scrollY, width, viewH, 0, resultRoundsTop, width, viewH);
+          } else {
+            ctx.drawImage(nativeResultImg, 0, scrollY, width, height, 0, 0, width, height);
+          }
         } else if (!singleplayer && scoreboard?.final) {
           const finalInfo = scoreboard.final;
           const topCardY = Math.round(70 * scale);
