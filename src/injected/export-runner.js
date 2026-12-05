@@ -579,21 +579,21 @@ window.__runReplayExport = async function ({
       roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
     }
 
-    // Render TETR.IO-style Result Screen at the end of the final round (singleplayer & multiplayer)
+    // Render TETR.IO #results screen with right-to-left slide animation at the end of the final round
     if (isFinalRound) {
       try {
         native.audio?.SePlay?.('showscore');
       } catch {}
 
-      const resultFrames = Math.round(fps * 3.5);
+      const resultFrames = Math.round(fps * 4.0);
       const scale = height / 1080;
       const cx = width / 2;
       let resultSimSteps = 0;
 
-      // Read real engine-populated stats from #results DOM for singleplayer (.ttr)
-      const soloHeader = document.getElementById('result_header')?.textContent?.trim() || 'END RESULT';
-      const soloBigScore = document.getElementById('result_result')?.textContent?.trim() || '';
-      const soloStats = [...document.querySelectorAll('#results_stats_overview tr, #results_stats_full tr')]
+      // Read real engine-populated stats from TETR.IO's #results DOM for singleplayer (.ttr)
+      const soloHeader = (document.getElementById('result_header')?.textContent || 'END RESULT').trim().toUpperCase();
+      const soloBigScore = (document.getElementById('result_result')?.textContent || '').trim();
+      const soloStats = [...document.querySelectorAll('#results_stats_overview tr')]
         .map((tr) => {
           const cells = tr.querySelectorAll('th, td');
           if (cells.length < 2) return null;
@@ -603,7 +603,68 @@ window.__runReplayExport = async function ({
           };
         })
         .filter((r) => r && r.label && r.value)
-        .slice(0, 8);
+        .slice(0, 12);
+      const handlingArr = (document.getElementById('handling_item_arr')?.textContent || '2').trim();
+      const handlingDas = (document.getElementById('handling_item_das')?.textContent || '10').trim();
+      const handlingSdf = (document.getElementById('handling_item_sdf')?.textContent || '6').trim();
+      const replayFooter = (document.getElementById('replayid_results')?.textContent || '').trim().toUpperCase();
+
+      const easeOutCubic = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+
+      const drawScrollerCard = (x, y, w, h) => {
+        ctx.fillStyle = 'rgba(18, 35, 23, 0.88)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = 'rgba(128, 196, 142, 0.28)';
+        ctx.lineWidth = Math.max(1, 1.5 * scale);
+        ctx.strokeRect(x, y, w, h);
+      };
+
+      const drawBigScoreText = (text, centerX, centerY) => {
+        const m = text.match(/^([^.\s]+)(\.[^A-Za-z\s]+)?(\s*[A-Za-z]+)?$/);
+        if (!m) {
+          ctx.font = `900 ${Math.round(86 * scale)}px ${font}`;
+          ctx.fillStyle = '#d4f5da';
+          ctx.fillText(text, centerX, centerY);
+          return;
+        }
+        const mainPart = m[1] || '';
+        const decPart = m[2] || '';
+        const unitPart = m[3] || '';
+        const fMain = `900 ${Math.round(88 * scale)}px ${font}`;
+        const fDec = `900 ${Math.round(54 * scale)}px ${font}`;
+        const fUnit = `900 ${Math.round(40 * scale)}px ${font}`;
+
+        ctx.font = fMain;
+        const wMain = ctx.measureText(mainPart).width;
+        ctx.font = fDec;
+        const wDec = decPart ? ctx.measureText(decPart).width : 0;
+        ctx.font = fUnit;
+        const wUnit = unitPart ? ctx.measureText(unitPart).width : 0;
+
+        let curX = centerX - (wMain + wDec + wUnit) / 2;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        const baseY = centerY + 28 * scale;
+
+        ctx.font = fMain;
+        ctx.fillStyle = '#d4f5da';
+        ctx.fillText(mainPart, curX, baseY);
+        curX += wMain;
+
+        if (decPart) {
+          ctx.font = fDec;
+          ctx.fillStyle = '#b4e3be';
+          ctx.fillText(decPart, curX, baseY);
+          curX += wDec;
+        }
+        if (unitPart) {
+          ctx.font = fUnit;
+          ctx.fillStyle = '#84b08e';
+          ctx.fillText(unitPart, curX, baseY);
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+      };
 
       for (let rf = 0; rf < resultFrames; rf++) {
         const targetStep = Math.round(((rf + 1) * 60) / fps);
@@ -632,53 +693,79 @@ window.__runReplayExport = async function ({
           ctx.drawImage(native.foreground.view, 0, 0, native.foreground.view.width, native.foreground.view.height, 0, 0, width, height);
         }
 
-        const alpha = Math.min(1, rf / Math.max(1, Math.round(fps * 0.35)));
+        const tSec = rf / fps;
+        const slideProgress = easeOutCubic(tSec / 0.45);
+        const slideOffsetX = width * (1 - slideProgress);
+        const bgAlpha = Math.min(1, tSec / 0.3);
+
         ctx.save();
-        ctx.fillStyle = `rgba(10, 12, 18, ${(0.84 * alpha).toFixed(3)})`;
+        // Subtle dark backdrop
+        ctx.fillStyle = `rgba(6, 12, 8, ${(0.68 * bgAlpha).toFixed(3)})`;
         ctx.fillRect(0, 0, width, height);
-        ctx.globalAlpha = alpha;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+
+        // Slide entire #results container from right to left
+        ctx.translate(slideOffsetX, 0);
+        ctx.globalAlpha = Math.min(1, tSec / 0.2);
+
+        const blockW = Math.round(width * 0.7);
+        const blockX = Math.round(cx - blockW / 2);
 
         if (!singleplayer && scoreboard?.final) {
           const finalInfo = scoreboard.final;
-          ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
-          ctx.fillStyle = '#9ca3af';
-          ctx.fillText(scoreboard.title, cx, Math.round(150 * scale));
+          const topCardY = Math.round(70 * scale);
+          const topCardH = Math.round(230 * scale);
+          drawScrollerCard(blockX, topCardY, blockW, topCardH);
 
-          ctx.font = `900 ${Math.round(56 * scale)}px ${font}`;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = `700 ${Math.round(24 * scale)}px ${font}`;
+          ctx.fillStyle = '#b4dec0';
+          ctx.fillText(scoreboard.title, blockX + 24 * scale, topCardY + 18 * scale);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `900 ${Math.round(58 * scale)}px ${font}`;
           ctx.fillStyle = finalInfo.winnerSide === 1 ? '#60a5fa' : '#f87171';
-          ctx.fillText(`WINNER: ${finalInfo.winner}`, cx, Math.round(215 * scale));
+          ctx.fillText(`WINNER: ${finalInfo.winner}`, cx, topCardY + 115 * scale);
 
-          ctx.font = `bold ${Math.round(44 * scale)}px ${font}`;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(`${finalInfo.s1}  -  ${finalInfo.s2}`, cx, Math.round(290 * scale));
+          ctx.font = `900 ${Math.round(44 * scale)}px ${font}`;
+          ctx.fillStyle = '#d4f5da';
+          ctx.fillText(`${finalInfo.s1}  -  ${finalInfo.s2}`, cx, topCardY + 182 * scale);
 
-          const cardW = Math.round(370 * scale);
-          const cardH = Math.round(320 * scale);
-          const cardY = Math.round(360 * scale);
-          const gap = Math.round(60 * scale);
+          const statsY = topCardY + topCardH + Math.round(22 * scale);
+          const statsH = Math.round(410 * scale);
+          drawScrollerCard(blockX, statsY, blockW, statsH);
 
-          const drawCard = (x, name, score, stats, isWinner, accent) => {
-            ctx.fillStyle = isWinner ? 'rgba(30, 41, 59, 0.94)' : 'rgba(17, 24, 39, 0.88)';
-            ctx.strokeStyle = isWinner ? '#fbbf24' : 'rgba(255,255,255,0.14)';
-            ctx.lineWidth = isWinner ? 3 * scale : 1.5 * scale;
-            ctx.beginPath();
-            ctx.roundRect(x, cardY, cardW, cardH, 14 * scale);
-            ctx.fill();
-            ctx.stroke();
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = `700 ${Math.round(24 * scale)}px ${font}`;
+          ctx.fillStyle = '#b4dec0';
+          ctx.fillText('MATCH STATS', blockX + 24 * scale, statsY + 18 * scale);
 
+          const cardW = Math.round((blockW - 84 * scale) / 2);
+          const cardH = Math.round(310 * scale);
+          const cardY = statsY + Math.round(68 * scale);
+
+          const drawPlayerCard = (x, name, score, stats, isWinner, accent) => {
+            ctx.fillStyle = isWinner ? 'rgba(26, 48, 32, 0.92)' : 'rgba(14, 24, 18, 0.85)';
+            ctx.strokeStyle = isWinner ? '#fbbf24' : 'rgba(128, 196, 142, 0.22)';
+            ctx.lineWidth = isWinner ? 2.5 * scale : 1.2 * scale;
+            ctx.fillRect(x, cardY, cardW, cardH);
+            ctx.strokeRect(x, cardY, cardW, cardH);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
             if (isWinner) {
               ctx.fillStyle = '#fbbf24';
-              ctx.font = `bold ${Math.round(15 * scale)}px ${font}`;
+              ctx.font = `700 ${Math.round(15 * scale)}px ${font}`;
               ctx.fillText('★ WINNER', x + cardW / 2, cardY + 28 * scale);
             }
             ctx.fillStyle = accent;
-            ctx.font = `bold ${Math.round(30 * scale)}px ${font}`;
+            ctx.font = `900 ${Math.round(32 * scale)}px ${font}`;
             ctx.fillText(name, x + cardW / 2, cardY + 72 * scale);
 
             ctx.fillStyle = '#ffffff';
-            ctx.font = `bold ${Math.round(48 * scale)}px ${font}`;
+            ctx.font = `900 ${Math.round(48 * scale)}px ${font}`;
             ctx.fillText(String(score), x + cardW / 2, cardY + 132 * scale);
 
             const rows = [
@@ -686,60 +773,139 @@ window.__runReplayExport = async function ({
               ['PPS', stats?.pps != null ? Number(stats.pps).toFixed(2) : '-'],
               ['VS', stats?.vs != null ? Number(stats.vs).toFixed(1) : '-'],
             ];
-            ctx.font = `${Math.round(19 * scale)}px ${font}`;
+            ctx.font = `600 ${Math.round(20 * scale)}px ${font}`;
             rows.forEach(([lbl, val], idx) => {
-              const ry = cardY + (200 + idx * 38) * scale;
+              const ry = cardY + (200 + idx * 36) * scale;
               ctx.textAlign = 'left';
-              ctx.fillStyle = '#9ca3af';
-              ctx.fillText(lbl, x + 44 * scale, ry);
+              ctx.fillStyle = '#8cb594';
+              ctx.fillText(lbl, x + 36 * scale, ry);
               ctx.textAlign = 'right';
-              ctx.fillStyle = '#f3f4f6';
-              ctx.fillText(val, x + cardW - 44 * scale, ry);
+              ctx.fillStyle = '#e6f7e9';
+              ctx.fillText(val, x + cardW - 36 * scale, ry);
             });
-            ctx.textAlign = 'center';
           };
 
-          drawCard(cx - gap / 2 - cardW, scoreboard.p1Name, finalInfo.s1, finalInfo.p1Stats, finalInfo.winnerSide === 1, '#60a5fa');
-          drawCard(cx + gap / 2, scoreboard.p2Name, finalInfo.s2, finalInfo.p2Stats, finalInfo.winnerSide === 2, '#f87171');
+          drawPlayerCard(blockX + 24 * scale, scoreboard.p1Name, finalInfo.s1, finalInfo.p1Stats, finalInfo.winnerSide === 1, '#60a5fa');
+          drawPlayerCard(blockX + 24 * scale + cardW + 36 * scale, scoreboard.p2Name, finalInfo.s2, finalInfo.p2Stats, finalInfo.winnerSide === 2, '#f87171');
         } else {
-          // Singleplayer (.ttr: 40L / Blitz / QP2) Result Screen using TETR.IO's #results data
-          ctx.font = `bold ${Math.round(24 * scale)}px ${font}`;
-          ctx.fillStyle = '#9ca3af';
-          ctx.fillText(soloHeader.toUpperCase(), cx, Math.round(180 * scale));
+          // Singleplayer (.ttr: 40L / Blitz / QP2) exact #results 3-block layout
+          const card1Y = Math.round(68 * scale);
+          const card1H = Math.round(220 * scale);
+          drawScrollerCard(blockX, card1Y, blockW, card1H);
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = `700 ${Math.round(26 * scale)}px ${font}`;
+          ctx.fillStyle = '#b4dec0';
+          ctx.fillText(soloHeader, blockX + 24 * scale, card1Y + 18 * scale);
 
           if (soloBigScore) {
-            ctx.font = `900 ${Math.round(78 * scale)}px ${font}`;
-            ctx.shadowColor = 'rgba(255, 170, 0, 0.55)';
-            ctx.shadowBlur = 18 * scale;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(soloBigScore, cx, Math.round(265 * scale));
-            ctx.shadowBlur = 0;
+            drawBigScoreText(soloBigScore, cx, card1Y + 125 * scale);
           }
 
-          if (soloStats.length > 0) {
-            const panelW = Math.round(760 * scale);
-            const rowH = Math.round(52 * scale);
-            const panelH = Math.round((soloStats.length * 52 + 44) * scale);
-            const panelX = cx - panelW / 2;
-            const panelY = Math.round(355 * scale);
-            ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-            ctx.lineWidth = 1.5 * scale;
-            ctx.beginPath();
-            ctx.roundRect(panelX, panelY, panelW, panelH, 14 * scale);
-            ctx.fill();
-            ctx.stroke();
+          // Card 2: STATS block with OVERVIEW | FULL tabs + key-value table
+          const card2Y = card1Y + card1H + Math.round(18 * scale);
+          const rowH = Math.round(33 * scale);
+          const rowsCount = Math.max(1, soloStats.length);
+          const card2H = Math.round(118 * scale + rowsCount * rowH + 16 * scale);
+          drawScrollerCard(blockX, card2Y, blockW, card2H);
 
-            ctx.font = `${Math.round(22 * scale)}px ${font}`;
-            soloStats.forEach((st, idx) => {
-              const ry = panelY + (44 + idx * 52) * scale;
-              ctx.textAlign = 'left';
-              ctx.fillStyle = '#9ca3af';
-              ctx.fillText(st.label, panelX + 36 * scale, ry);
-              ctx.textAlign = 'right';
-              ctx.fillStyle = '#ffffff';
-              ctx.fillText(st.value, panelX + panelW - 36 * scale, ry);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = `700 ${Math.round(26 * scale)}px ${font}`;
+          ctx.fillStyle = '#b4dec0';
+          ctx.fillText('STATS', blockX + 24 * scale, card2Y + 18 * scale);
+
+          // OVERVIEW | FULL tab bar
+          const tabY = card2Y + Math.round(60 * scale);
+          const tabW = Math.round((blockW - 48 * scale) / 2);
+          const tabH = Math.round(34 * scale);
+          ctx.fillStyle = 'rgba(10, 20, 14, 0.85)';
+          ctx.fillRect(blockX + 24 * scale, tabY, tabW, tabH);
+          ctx.strokeStyle = 'rgba(140, 210, 155, 0.45)';
+          ctx.lineWidth = Math.max(1, scale);
+          ctx.strokeRect(blockX + 24 * scale, tabY, tabW, tabH);
+
+          ctx.fillStyle = 'rgba(42, 74, 50, 0.55)';
+          ctx.fillRect(blockX + 24 * scale + tabW, tabY, tabW, tabH);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = `700 ${Math.round(16 * scale)}px ${font}`;
+          ctx.fillStyle = '#e6f7e9';
+          ctx.fillText('OVERVIEW', blockX + 24 * scale + tabW / 2, tabY + tabH / 2);
+          ctx.fillStyle = '#9ec4a6';
+          ctx.fillText('FULL', blockX + 24 * scale + tabW * 1.5, tabY + tabH / 2);
+
+          // Stats table rows
+          const tableStartY = tabY + tabH + Math.round(18 * scale);
+          ctx.font = `600 ${Math.round(18 * scale)}px ${font}`;
+          soloStats.forEach((st, idx) => {
+            const ry = tableStartY + idx * rowH + rowH / 2;
+            if (idx > 0) {
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(blockX + 24 * scale, tableStartY + idx * rowH);
+              ctx.lineTo(blockX + blockW - 24 * scale, tableStartY + idx * rowH);
+              ctx.stroke();
+            }
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#8cb594';
+            ctx.fillText(st.label, blockX + 24 * scale, ry);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#e6f7e9';
+            ctx.fillText(st.value, blockX + blockW - 24 * scale, ry);
+          });
+
+          // Card 3: HANDLING block (ARR / DAS / SDF)
+          const card3Y = card2Y + card2H + Math.round(18 * scale);
+          const card3H = Math.round(145 * scale);
+          if (card3Y + card3H < height - 44 * scale) {
+            drawScrollerCard(blockX, card3Y, blockW, card3H);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.font = `700 ${Math.round(26 * scale)}px ${font}`;
+            ctx.fillStyle = '#b4dec0';
+            ctx.fillText('HANDLING', blockX + 24 * scale, card3Y + 18 * scale);
+
+            const colW = (blockW - 48 * scale) / 3;
+            const handlingCols = [
+              ['ARR', `${handlingArr}F`],
+              ['DAS', `${handlingDas}F`],
+              ['SDF', handlingSdf === '∞' || handlingSdf.toLowerCase() === 'infinity' ? '∞X' : `${handlingSdf}X`],
+            ];
+            handlingCols.forEach(([lbl, val], idx) => {
+              const colX = blockX + 24 * scale + colW * idx;
+              if (idx > 0) {
+                ctx.strokeStyle = 'rgba(128, 196, 142, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(colX, card3Y + 62 * scale);
+                ctx.lineTo(colX, card3Y + card3H - 18 * scale);
+                ctx.stroke();
+              }
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.font = `700 ${Math.round(13 * scale)}px ${font}`;
+              ctx.fillStyle = '#6c9274';
+              ctx.fillText(lbl, colX + colW / 2, card3Y + 72 * scale);
+
+              ctx.font = `900 ${Math.round(44 * scale)}px ${font}`;
+              ctx.fillStyle = '#d4f5da';
+              ctx.fillText(val, colX + colW / 2, card3Y + 106 * scale);
             });
+          }
+
+          // Bottom footer bar
+          if (replayFooter) {
+            ctx.fillStyle = 'rgba(8, 14, 10, 0.85)';
+            ctx.fillRect(0, height - 34 * scale, width, 34 * scale);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.font = `600 ${Math.round(14 * scale)}px ${font}`;
+            ctx.fillStyle = '#9ec4a6';
+            ctx.fillText(replayFooter, 16 * scale, height - 17 * scale);
           }
         }
         ctx.restore();
