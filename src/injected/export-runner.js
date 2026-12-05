@@ -13,6 +13,8 @@ window.__runReplayExport = async function ({
   scoreboard = null,
   roundCount = 1,
   bgOpacity = 100,
+  bgmVolume = 1,
+  sfxVolume = 1,
   countdown = true,
 }) {
   window.__enableReplayCountdown = Boolean(countdown);
@@ -67,7 +69,7 @@ window.__runReplayExport = async function ({
   // 3. Freeze virtual clock right before starting replay playback
   try {
     native.audio?.BgmKill?.();
-  } catch {}
+  } catch { }
   window.__timeline.freeze();
   window.__timeline.restartOrigin();
   window.__offlineSfx.length = 0;
@@ -371,7 +373,7 @@ window.__runReplayExport = async function ({
       const finalInfo = scoreboard.final;
       try {
         native.audio?.SePlay?.('victory');
-      } catch {}
+      } catch { }
 
       const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
       const easeOut = (t) => 1 - Math.pow(1 - t, 2);
@@ -582,7 +584,7 @@ window.__runReplayExport = async function ({
   if (window.__zenithPres) {
     try {
       window.__zenithPres.Stop();
-    } catch {}
+    } catch { }
     window.__zenithPres = null;
   }
   if (window.__offlineBgmJobs?.size) {
@@ -594,7 +596,7 @@ window.__runReplayExport = async function ({
   let sampleRate = 48000;
 
   if (audioCtx && typeof audioCtx.__renderOfflineMix === 'function') {
-    const mix = await audioCtx.__renderOfflineMix(totalTimelineSec);
+    const mix = await audioCtx.__renderOfflineMix(totalTimelineSec, { bgmVolume, sfxVolume });
     sampleRate = mix.sampleRate;
 
     const chunkSize = 16384;

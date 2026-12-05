@@ -45,6 +45,8 @@ async function renderReplay({
   graphicsPreset = 'high',
   bgOpacity = 100,
   boardOpacity = 85,
+  bgmVolume = 1,
+  sfxVolume = 1,
   engineSettings = null,
   countdown = true,
   showHeader = false,
@@ -232,6 +234,8 @@ async function renderReplay({
         scoreboard: parsed.scoreboard,
         roundCount: parsed.roundCount,
         bgOpacity: Number(bgOpacity),
+        bgmVolume: Number(bgmVolume),
+        sfxVolume: Number(sfxVolume),
         countdown: Boolean(countdown),
       })})`
     );

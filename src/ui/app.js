@@ -118,6 +118,10 @@ const bouncinessRange = document.getElementById('bouncinessRange');
 const bouncinessVal = document.getElementById('bouncinessVal');
 const shakinessRange = document.getElementById('shakinessRange');
 const shakinessVal = document.getElementById('shakinessVal');
+const bgmVolumeRange = document.getElementById('bgmVolumeRange');
+const bgmVolumeVal = document.getElementById('bgmVolumeVal');
+const sfxVolumeRange = document.getElementById('sfxVolumeRange');
+const sfxVolumeVal = document.getElementById('sfxVolumeVal');
 const actionTextSelect = document.getElementById('actionTextSelect');
 const colorShadowCheck = document.getElementById('colorShadowCheck');
 const kosCheck = document.getElementById('kosCheck');
@@ -137,6 +141,8 @@ const rangeBindings = [
   [flashwaveRange, flashwaveVal],
   [bouncinessRange, bouncinessVal],
   [shakinessRange, shakinessVal],
+  [bgmVolumeRange, bgmVolumeVal],
+  [sfxVolumeRange, sfxVolumeVal],
 ];
 
 for (const [input, label] of rangeBindings) {
@@ -157,6 +163,8 @@ resetEngineBtn.addEventListener('click', () => {
   flashwaveRange.value = '100';
   bouncinessRange.value = '100';
   shakinessRange.value = '100';
+  bgmVolumeRange.value = '100';
+  sfxVolumeRange.value = '100';
   actionTextSelect.value = 'all';
   colorShadowCheck.checked = false;
   kosCheck.checked = true;
@@ -420,6 +428,8 @@ renderBtn.addEventListener('click', async () => {
       graphicsPreset: graphicsSelect.value,
       bgOpacity: Number(bgOpacityRange.value),
       boardOpacity: Number(boardOpacityRange.value),
+      bgmVolume: Number(bgmVolumeRange.value) / 100,
+      sfxVolume: Number(sfxVolumeRange.value) / 100,
       engineSettings,
       countdown: countdownCheck.checked,
       showScoreboard: scoreboardCheck.checked,

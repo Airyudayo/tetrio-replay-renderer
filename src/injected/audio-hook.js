@@ -217,7 +217,7 @@
       return node;
     }
 
-    async __renderOfflineMix(durationSeconds) {
+    async __renderOfflineMix(durationSeconds, { bgmVolume = 1, sfxVolume = 1 } = {}) {
       const sampleRate = this.sampleRate || 48000;
       const totalSamples = Math.max(1, Math.ceil(durationSeconds * sampleRate));
       const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
@@ -299,39 +299,51 @@
       const left = rendered.getChannelData(0);
       const right = rendered.getChannelData(1);
 
-      // Mix sample-accurate captured SFX
-      for (const sfx of window.__offlineSfx) {
-        if (!sfx.buffer) continue;
-        const srcBuf = sfx.buffer;
-        const rate = (sfx.rate * srcBuf.sampleRate) / sampleRate;
-        const eventStart = Math.max(0, Math.round(sfx.time * sampleRate));
-        const end = Math.min(
-          totalSamples,
-          Math.ceil((sfx.time + sfx.length / sfx.rate) * sampleRate),
-          Math.ceil(sfx.stop * sampleRate)
-        );
-        const src0 = srcBuf.getChannelData(0);
-        const src1 = srcBuf.numberOfChannels > 1 ? srcBuf.getChannelData(1) : src0;
-        const pan = Math.max(-1, Math.min(1, sfx.pan || 0));
-        const a = Math.cos(((pan + 1) * Math.PI) / 4);
-        const b = Math.sin(((pan + 1) * Math.PI) / 4);
+      const bgmVol = Math.max(0, Number.isFinite(bgmVolume) ? bgmVolume : 1);
+      if (bgmVol !== 1) {
+        for (let i = 0; i < left.length; i++) {
+          left[i] *= bgmVol;
+          right[i] *= bgmVol;
+        }
+      }
 
-        for (let frame = eventStart; frame < end; frame++) {
-          const pos = sfx.offset * srcBuf.sampleRate + (frame - eventStart) * rate;
-          const idx = Math.floor(pos);
-          if (idx + 1 >= src0.length) break;
-          const frac = pos - idx;
-          const l = src0[idx] + (src0[idx + 1] - src0[idx]) * frac;
-          const r = src1[idx] + (src1[idx + 1] - src1[idx]) * frac;
-          if (srcBuf.numberOfChannels === 1) {
-            left[frame] += l * sfx.gain * a;
-            right[frame] += l * sfx.gain * b;
-          } else if (pan <= 0) {
-            left[frame] += sfx.gain * (l + r * Math.cos(((pan + 1) * Math.PI) / 2));
-            right[frame] += sfx.gain * r * Math.sin(((pan + 1) * Math.PI) / 2);
-          } else {
-            left[frame] += sfx.gain * l * Math.cos((pan * Math.PI) / 2);
-            right[frame] += sfx.gain * (r + l * Math.sin((pan * Math.PI) / 2));
+      // Mix sample-accurate captured SFX
+      const sfxVol = Math.max(0, Number.isFinite(sfxVolume) ? sfxVolume : 1);
+      if (sfxVol > 0) {
+        for (const sfx of window.__offlineSfx) {
+          if (!sfx.buffer) continue;
+          const sfxGain = sfx.gain * sfxVol;
+          const srcBuf = sfx.buffer;
+          const rate = (sfx.rate * srcBuf.sampleRate) / sampleRate;
+          const eventStart = Math.max(0, Math.round(sfx.time * sampleRate));
+          const end = Math.min(
+            totalSamples,
+            Math.ceil((sfx.time + sfx.length / sfx.rate) * sampleRate),
+            Math.ceil(sfx.stop * sampleRate)
+          );
+          const src0 = srcBuf.getChannelData(0);
+          const src1 = srcBuf.numberOfChannels > 1 ? srcBuf.getChannelData(1) : src0;
+          const pan = Math.max(-1, Math.min(1, sfx.pan || 0));
+          const a = Math.cos(((pan + 1) * Math.PI) / 4);
+          const b = Math.sin(((pan + 1) * Math.PI) / 4);
+
+          for (let frame = eventStart; frame < end; frame++) {
+            const pos = sfx.offset * srcBuf.sampleRate + (frame - eventStart) * rate;
+            const idx = Math.floor(pos);
+            if (idx + 1 >= src0.length) break;
+            const frac = pos - idx;
+            const l = src0[idx] + (src0[idx + 1] - src0[idx]) * frac;
+            const r = src1[idx] + (src1[idx + 1] - src1[idx]) * frac;
+            if (srcBuf.numberOfChannels === 1) {
+              left[frame] += l * sfxGain * a;
+              right[frame] += l * sfxGain * b;
+            } else if (pan <= 0) {
+              left[frame] += sfxGain * (l + r * Math.cos(((pan + 1) * Math.PI) / 2));
+              right[frame] += sfxGain * r * Math.sin(((pan + 1) * Math.PI) / 2);
+            } else {
+              left[frame] += sfxGain * l * Math.cos((pan * Math.PI) / 2);
+              right[frame] += sfxGain * (r + l * Math.sin((pan * Math.PI) / 2));
+            }
           }
         }
       }
