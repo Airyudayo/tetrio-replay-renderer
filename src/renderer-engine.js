@@ -149,12 +149,19 @@ async function renderReplay({
       }
     });
   };
+  const onCapturePageIpc = async () => {
+    if (win.isDestroyed()) return null;
+    const img = await win.webContents.capturePage();
+    if (!img || img.isEmpty()) return null;
+    return img.toDataURL();
+  };
 
   ipcMain.on('render:progress', onProgressIpc);
   ipcMain.on('render:encoder-mode', onEncoderModeIpc);
   ipcMain.on('render:video-chunk', onVideoChunkIpc);
   ipcMain.handle('render:raw-frame', onRawFrameIpc);
   ipcMain.handle('render:audio-chunk', onAudioChunkIpc);
+  ipcMain.handle('render:capture-page', onCapturePageIpc);
 
   const win = new BrowserWindow({
     width,
@@ -309,6 +316,7 @@ async function renderReplay({
     ipcMain.removeListener('render:video-chunk', onVideoChunkIpc);
     ipcMain.removeHandler('render:raw-frame');
     ipcMain.removeHandler('render:audio-chunk');
+    ipcMain.removeHandler('render:capture-page');
     if (!win.isDestroyed()) win.destroy();
     try {
       if (!videoProc.killed) videoProc.kill('SIGKILL');

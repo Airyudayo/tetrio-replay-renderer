@@ -19,6 +19,7 @@ window.__rendererBridge = {
   sendRawFrame: (uint8Array) => ipcRenderer.invoke('render:raw-frame', Buffer.from(uint8Array)),
   sendAudioChunk: (float32Interleaved) =>
     ipcRenderer.invoke('render:audio-chunk', Buffer.from(float32Interleaved.buffer, float32Interleaved.byteOffset, float32Interleaved.byteLength)),
+  capturePage: () => ipcRenderer.invoke('render:capture-page'),
   beginRound: (info) => ipcRenderer.invoke('render:begin-round', info),
   finishRound: (info) => ipcRenderer.invoke('render:finish-round', info),
   notifyEncoderMode: (mode) => ipcRenderer.send('render:encoder-mode', mode),
