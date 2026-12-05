@@ -586,8 +586,8 @@ window.__runReplayExport = async function ({
       } catch {}
 
       let nativeResultImg = null;
-      const targetResultId = singleplayer ? 'results' : 'multilog';
-      // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilog
+      const targetResultId = singleplayer ? 'results' : 'multilogview';
+      // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilogview
       for (let w = 0; w < 50; w++) {
         window.__timeline.step(1000 / 60);
         for (let s = 0; s < 4; s++) await Promise.resolve();
@@ -624,7 +624,9 @@ window.__runReplayExport = async function ({
         }
       }
 
-      const resultFrames = Math.round(fps * 4.0);
+      const maxScrollY = nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0;
+      const resultDurationSec = maxScrollY > 0 ? Math.min(8.0, 4.0 + maxScrollY / 260) : 4.0;
+      const resultFrames = Math.round(fps * resultDurationSec);
       const scale = height / 1080;
       const cx = width / 2;
       let resultSimSteps = 0;
@@ -752,7 +754,14 @@ window.__runReplayExport = async function ({
         const blockX = Math.round(cx - blockW / 2);
 
         if (nativeResultImg) {
-          ctx.drawImage(nativeResultImg, 0, 0, width, height);
+          let scrollY = 0;
+          if (maxScrollY > 0 && tSec > 0.85) {
+            const scrollDur = Math.max(1.0, resultDurationSec - 1.55);
+            const sp = Math.max(0, Math.min(1, (tSec - 0.85) / scrollDur));
+            const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
+            scrollY = Math.round(maxScrollY * easeScroll);
+          }
+          ctx.drawImage(nativeResultImg, 0, scrollY, width, height, 0, 0, width, height);
         } else if (!singleplayer && scoreboard?.final) {
           const finalInfo = scoreboard.final;
           const topCardY = Math.round(70 * scale);

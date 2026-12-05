@@ -175,7 +175,9 @@ async function renderReplay({
       });
       const extraCss = `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results, #multilog { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 4vh !important; margin: 0 auto !important; }
         #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
       `;
       const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.resultsHtml}</body></html>`;
@@ -183,9 +185,20 @@ async function renderReplay({
         baseURLForDataURL: 'https://tetr.io/',
       });
       await offWin.webContents.executeJavaScript('document.fonts.ready.then(() => new Promise(r => setTimeout(r, 120)))').catch(() => {});
+      const measuredH = await offWin.webContents
+        .executeJavaScript(`(() => {
+          const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
+          return el ? Math.ceil(el.scrollHeight + 24) : ${height};
+        })()`)
+        .catch(() => height);
+      const targetH = Math.max(height, Math.min(height * 4, Number(measuredH) || height));
+      if (targetH > height) {
+        latestImage = null;
+        offWin.setSize(width, targetH);
+      }
       offWin.webContents.invalidate();
-      for (let i = 0; i < 15; i++) {
-        if (latestImage) break;
+      for (let i = 0; i < 20; i++) {
+        if (latestImage && latestImage.getSize().height >= targetH) break;
         await new Promise((r) => setTimeout(r, 40));
       }
       if (!latestImage || latestImage.isEmpty()) return null;
