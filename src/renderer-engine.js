@@ -151,8 +151,52 @@ async function renderReplay({
       }
     });
   };
-  const onCapturePageIpc = async () => {
-    return null;
+  const onCapturePageIpc = async (_ev, payload) => {
+    if (!payload || typeof payload.resultsHtml !== 'string') return null;
+    let offWin = null;
+    try {
+      offWin = new BrowserWindow({
+        width,
+        height,
+        show: false,
+        transparent: true,
+        frame: false,
+        webPreferences: {
+          session: ses,
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: false,
+          offscreen: true,
+        },
+      });
+      let latestImage = null;
+      offWin.webContents.on('paint', (_e, _dirty, image) => {
+        if (image && !image.isEmpty()) latestImage = image;
+      });
+      const extraCss = `
+        html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb { display: none !important; }
+      `;
+      const html = `<!DOCTYPE html><html><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}">${payload.resultsHtml}</body></html>`;
+      await offWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, {
+        baseURLForDataURL: 'https://tetr.io/',
+      });
+      await offWin.webContents.executeJavaScript('document.fonts.ready.then(() => new Promise(r => setTimeout(r, 120)))').catch(() => {});
+      offWin.webContents.invalidate();
+      for (let i = 0; i < 15; i++) {
+        if (latestImage) break;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      if (!latestImage || latestImage.isEmpty()) return null;
+      return latestImage.toDataURL();
+    } catch {
+      return null;
+    } finally {
+      try {
+        if (offWin && !offWin.isDestroyed()) offWin.destroy();
+      } catch {}
+    }
   };
 
   ipcMain.on('render:progress', onProgressIpc);

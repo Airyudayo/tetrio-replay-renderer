@@ -585,6 +585,7 @@ window.__runReplayExport = async function ({
         native.audio?.SePlay?.('showscore');
       } catch {}
 
+      let nativeResultImg = null;
       if (singleplayer) {
         // Step virtual clock ~0.7s so TETR.IO's Si.on("end") 500ms timeout populates #results DOM
         for (let w = 0; w < 50; w++) {
@@ -592,6 +593,27 @@ window.__runReplayExport = async function ({
           for (let s = 0; s < 4; s++) await Promise.resolve();
           const resEl = document.getElementById('results');
           if (resEl && !resEl.classList.contains('hidden')) break;
+        }
+        const resEl = document.getElementById('results');
+        if (resEl) {
+          const clone = resEl.cloneNode(true);
+          clone.classList.remove('hidden', 'thidden');
+          const headHtml = [...document.querySelectorAll('head link[rel="stylesheet"], head style')]
+            .map((el) => el.outerHTML)
+            .join('\n');
+          const dataUrl = await bridge.capturePage({
+            headHtml,
+            bodyClass: document.body.className,
+            resultsHtml: clone.outerHTML,
+          });
+          if (dataUrl) {
+            nativeResultImg = await new Promise((resolve) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = () => resolve(null);
+              im.src = dataUrl;
+            });
+          }
         }
       }
 
@@ -720,7 +742,9 @@ window.__runReplayExport = async function ({
         const blockW = Math.round(width * 0.7);
         const blockX = Math.round(cx - blockW / 2);
 
-        if (!singleplayer && scoreboard?.final) {
+        if (nativeResultImg) {
+          ctx.drawImage(nativeResultImg, 0, 0, width, height);
+        } else if (!singleplayer && scoreboard?.final) {
           const finalInfo = scoreboard.final;
           const topCardY = Math.round(70 * scale);
           const topCardH = Math.round(230 * scale);
