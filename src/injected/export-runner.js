@@ -349,7 +349,7 @@ window.__runReplayExport = async function ({
     });
     if (!roundFinished) finishedAll = false;
 
-    // Trigger TETR.IO's real #victory Winner Screen + victory SFX at the end of the match
+    // Play TETR.IO's built-in victory SFX + render TETR.IO's exact #victory animation (zero capturePage stalls)
     const isFinalRound = rIdx === targetRounds.length - 1 && (singleplayer || roundNum === roundCount);
     if (isFinalRound && !singleplayer && scoreboard?.final) {
       const finalInfo = scoreboard.final;
@@ -357,40 +357,10 @@ window.__runReplayExport = async function ({
         native.audio?.SePlay?.('victory');
       } catch {}
 
-      const vic = document.getElementById('victory');
-      const vicHeader = document.getElementById('victory_header');
-      const vicVictor = document.getElementById('victory_victor');
-      const vicSub = document.getElementById('victory_sub');
-      const vicAlso = document.getElementById('victory_also');
-      const multilogEl = document.getElementById('multilog');
-      if (multilogEl) multilogEl.classList.add('hidden');
-      if (vic && vicHeader && vicVictor && vicSub) {
-        vicHeader.textContent = 'WINNER!';
-        vicVictor.textContent = finalInfo.winner;
-        vicSub.textContent = scoreboard.title;
-        if (vicAlso) vicAlso.textContent = '';
-        vic.classList.remove('hidden');
-      }
-
-      const victoryFrames = Math.round(fps * 5.0);
-      const scale = height / 1080;
-      const cx = width / 2;
-      const cy = height / 2;
+      const victoryFrames = Math.round(fps * 4.5);
+      const vw = width / 100;
+      const vh = height / 100;
       let victorySimSteps = 0;
-      let cachedImg = null;
-      let captureDisabled = false;
-
-      // Pause #victory CSS animations so we can scrub them deterministically with virtual time
-      const vicAnims = vic ? vic.getAnimations({ subtree: true }) : [];
-      for (const anim of vicAnims) anim.pause();
-
-      const loadImg = (dataUrl) =>
-        new Promise((resolve) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => resolve(null);
-          im.src = dataUrl;
-        });
 
       for (let vf = 0; vf < victoryFrames; vf++) {
         const targetStep = Math.round(((vf + 1) * 60) / fps);
@@ -400,53 +370,85 @@ window.__runReplayExport = async function ({
         }
         for (let s = 0; s < 4; s++) await Promise.resolve();
 
-        // Advance #victory CSS animations in exact sync with video frame time
-        const animMs = (vf / fps) * 1000;
-        for (const anim of vicAnims) {
-          try {
-            anim.currentTime = animMs;
-          } catch {}
-        }
-
         // Keep TETR.IO's Pixi stage animating underneath
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
           native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
         }
         native.app.renderer.clear();
         native.app.renderer.render(native.app.stage);
-
-        // Capture TETR.IO's real composited #victory DOM + WebGL canvas
-        if (!captureDisabled && (vf % 2 === 0 || !cachedImg)) {
-          const dataUrl = await bridge.capturePage();
-          if (dataUrl) {
-            const loaded = await loadImg(dataUrl);
-            if (loaded) cachedImg = loaded;
-          } else if (vf === 0) {
-            captureDisabled = true;
-          }
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(native.app.view, 0, 0, native.app.view.width, native.app.view.height, 0, 0, width, height);
+        if (native.foreground?.view && native.foreground.view.width > 0) {
+          native.foreground.renderer.clear();
+          native.foreground.renderer.render(native.foreground.stage);
+          ctx.drawImage(native.foreground.view, 0, 0, native.foreground.view.width, native.foreground.view.height, 0, 0, width, height);
         }
 
-        if (cachedImg) {
-          ctx.drawImage(cachedImg, 0, 0, width, height);
-        } else {
-          // Fallback if hidden window capturePage() is unavailable
-          ctx.fillStyle = '#000000';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(native.app.view, 0, 0, native.app.view.width, native.app.view.height, 0, 0, width, height);
-          const alpha = Math.min(1, vf / Math.max(1, Math.round(fps * 0.25)));
-          const bannerH = Math.round(310 * scale);
-          const bannerTop = Math.round(cy - bannerH / 2);
+        const tSec = vf / fps;
+        const bgAlpha = Math.min(1, tSec / 0.35);
+
+        ctx.save();
+        // #victory backdrop (#0008)
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.53 * bgAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+
+        // #victory_shine & #victory_victor (appear at 0.8s with smooth fade/scale)
+        const shineT = Math.max(0, Math.min(1, (tSec - 0.6) / 0.35));
+        if (shineT > 0) {
           ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.fillStyle = 'rgba(95, 20, 36, 0.85)';
-          ctx.fillRect(0, bannerTop, width, bannerH);
+          ctx.globalAlpha = shineT;
+          const shineTop = 50 * vh - 9 * vw;
+          const shineH = 18 * vw;
+          const shineGrad = ctx.createLinearGradient(0, shineTop, 0, shineTop + shineH);
+          shineGrad.addColorStop(0, 'rgba(255, 221, 0, 0)');
+          shineGrad.addColorStop(0.5, 'rgba(255, 221, 0, 0.16)');
+          shineGrad.addColorStop(1, 'rgba(255, 221, 0, 0)');
+          ctx.fillStyle = shineGrad;
+          ctx.fillRect(0, shineTop, width, shineH);
+
+          // #victory_victor (centered glowing gold/orange text)
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.font = `900 ${Math.round(104 * scale)}px ${font}`;
-          ctx.fillStyle = '#fde047';
-          ctx.fillText(finalInfo.winner, cx, cy);
+          ctx.font = `900 ${Math.round(8 * vw)}px ${font}`;
+          ctx.shadowColor = '#ffff00';
+          ctx.shadowBlur = 1.2 * vw;
+          ctx.fillStyle = '#ffaa00';
+          ctx.fillText(finalInfo.winner, 50 * vw, 50 * vh);
+          ctx.lineWidth = Math.max(1, 0.08 * vw);
+          ctx.strokeStyle = '#ffff00';
+          ctx.strokeText(finalInfo.winner, 50 * vw, 50 * vh);
           ctx.restore();
         }
+
+        // #victory_header ("WINNER!" at top-left of band)
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, tSec / 0.3);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = `900 ${Math.round(4 * vw)}px ${font}`;
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('WINNER!', 8 * vw, 50 * vh - 9 * vw);
+        ctx.restore();
+
+        // #victory_sub (mode + FT at bottom-right of band, appears at 1.4s)
+        const subT = Math.max(0, Math.min(1, (tSec - 1.4) / 0.35));
+        if (subT > 0) {
+          ctx.save();
+          ctx.globalAlpha = subT;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.font = `900 ${Math.round(2.5 * vw)}px ${font}`;
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(scoreboard.title, 92 * vw, 50 * vh + 5 * vw);
+          ctx.restore();
+        }
+
+        ctx.restore();
 
         const imgData = ctx.getImageData(0, 0, width, height);
         await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
