@@ -195,17 +195,11 @@ window.__runReplayExport = async function ({
         await Promise.allSettled([...window.__offlineBgmJobs]);
       }
 
-      if (native.app.stage?.children?.length > 0) {
-        const bgStage = native.app.stage.children[0];
-        if (bgOpacity < 100) {
-          bgStage.alpha = Math.max(0, Math.min(1, bgOpacity / 100));
-        }
-        if (native.soloReplay?.__zenithPres && !bgStage.__zenithBrightnessFilter && native.pixi?.ColorMatrixFilter) {
-          const cm = new native.pixi.ColorMatrixFilter();
-          cm.brightness(1.28, false);
-          bgStage.filters = [...(bgStage.filters || []), cm];
-          bgStage.__zenithBrightnessFilter = cm;
-        }
+      if (window.__zenithPres?._panelSoil?.darkover) {
+        window.__zenithPres._panelSoil.darkover.alpha = 0;
+      }
+      if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
+        native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
       }
 
       // Render Pixi stage to WebGL canvas synchronously (with clearBeforeRender = true)
@@ -214,6 +208,10 @@ window.__runReplayExport = async function ({
 
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, width, height);
+      if (window.__zenithPres) {
+        ctx.save();
+        ctx.filter = 'brightness(1.32)';
+      }
       ctx.drawImage(
         native.app.view,
         0,
@@ -225,6 +223,9 @@ window.__runReplayExport = async function ({
         width,
         height
       );
+      if (window.__zenithPres) {
+        ctx.restore();
+      }
       if (native.foreground?.view && native.foreground.view.width > 0) {
         native.foreground.renderer.clear();
         native.foreground.renderer.render(native.foreground.stage);
@@ -578,11 +579,11 @@ window.__runReplayExport = async function ({
   }
 
   // 5. Render offline audio (BGM + SFX) aligned per round
-  if (native.soloReplay?.__zenithPres) {
+  if (window.__zenithPres) {
     try {
-      native.soloReplay.__zenithPres.Stop();
+      window.__zenithPres.Stop();
     } catch {}
-    native.soloReplay.__zenithPres = null;
+    window.__zenithPres = null;
   }
   if (window.__offlineBgmJobs?.size) {
     await Promise.allSettled([...window.__offlineBgmJobs]);

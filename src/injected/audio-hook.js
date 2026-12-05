@@ -206,10 +206,12 @@
       };
 
       const origStop = node.stop.bind(node);
-      node.stop = (when = 0) => {
-        recordOp({ type: 'stop', id, when });
+      node.stop = (when) => {
+        const nowSec = window.__timeline?.active ? window.__timeline.seconds : 0;
+        const stopAt = when === undefined || (when === 0 && window.__timeline?.active) ? nowSec : when;
+        recordOp({ type: 'stop', id, when: stopAt });
         if (window.__timeline?.active) return;
-        return origStop(when);
+        return when === undefined ? origStop() : origStop(when);
       };
 
       return node;
@@ -220,6 +222,7 @@
       const totalSamples = Math.max(1, Math.ceil(durationSeconds * sampleRate));
       const offline = new OfflineAudioContext(2, totalSamples, sampleRate);
       const nodes = new Map([[0, offline.destination]]);
+      const stoppedNodes = new Set();
 
       for (const op of window.__offlineBgmOps) {
         if (op.type === 'createGain') {
@@ -281,10 +284,12 @@
             } catch {}
           }
         } else if (op.type === 'stop') {
+          if (stoppedNodes.has(op.id)) continue;
           const src = nodes.get(op.id);
           if (src) {
             try {
               src.stop(op.when);
+              stoppedNodes.add(op.id);
             } catch {}
           }
         }

@@ -108,6 +108,11 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
     'bgm_play_wrap'
   );
   replaceOne(
+    /if\(wa\[t\]\.type===va\.DYNAMIC\)return void async function\(t,s\)/,
+    'if(wa[t].type===va.DYNAMIC)return await async function(t,s)',
+    'bgm_dyn_await'
+  );
+  replaceOne(
     /await d\(t\);const u=await e\.decodeAudioData\(s\.get\(t\)\.slice\(0\)\);/,
     'await d(t);const u=window.__offlineDecodedBgm?.get(t)??await e.decodeAudioData(s.get(t).slice(0));',
     'bgm_decode_cache'
@@ -182,7 +187,7 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
             `${audioVar}.BgmDynSetParam("state",2),` +
             `${audioVar}.BgmDynSetParam("isExpert",e.gamemode==="zenithex"||${gameVar}.__zenithInit.mods.includes("expert")?1:0),` +
             `${audioVar}.BgmDynSetParam("isReverse",${gameVar}.__zenithInit.mods.some(mod=>String(mod).endsWith("_reversed"))?1:0),` +
-            `(!${gameVar}.__zenithPres&&(${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},{games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}}),${gameVar}.__zenithPres._panelSoil?.darkover&&(${gameVar}.__zenithPres._panelSoil.darkover.alpha=0)))` +
+            `(!${gameVar}.__zenithPres&&(${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},{games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}}),window.__zenithPres=${gameVar}.__zenithPres,${gameVar}.__zenithPres._panelSoil?.darkover&&(${gameVar}.__zenithPres._panelSoil.darkover.alpha=0)))` +
             `)),` +
             `${gameVar}.on("start",`;
           const zenithStart =
