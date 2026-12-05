@@ -349,28 +349,29 @@ window.__runReplayExport = async function ({
     });
     if (!roundFinished) finishedAll = false;
 
-    // Play TETR.IO's built-in victory SFX + render Winner & Match Result Screen at the end of the match
+    // Play TETR.IO's built-in victory SFX + render TETR.IO's default Winner banner (no Result Screen)
     const isFinalRound = rIdx === targetRounds.length - 1 && (singleplayer || roundNum === roundCount);
     if (isFinalRound && !singleplayer && scoreboard?.final) {
       try {
         native.audio?.SePlay?.('victory');
       } catch {}
 
-      const resultFrames = Math.round(fps * 3.8);
+      const victoryFrames = Math.round(fps * 4.0);
       const scale = height / 1080;
       const cx = width / 2;
+      const cy = height / 2;
       const finalInfo = scoreboard.final;
-      let resultSimSteps = 0;
+      let victorySimSteps = 0;
 
-      for (let rf = 0; rf < resultFrames; rf++) {
-        const targetStep = Math.round(((rf + 1) * 60) / fps);
-        while (resultSimSteps < targetStep) {
+      for (let vf = 0; vf < victoryFrames; vf++) {
+        const targetStep = Math.round(((vf + 1) * 60) / fps);
+        while (victorySimSteps < targetStep) {
           window.__timeline.step(1000 / 60);
-          resultSimSteps++;
+          victorySimSteps++;
         }
         for (let s = 0; s < 4; s++) await Promise.resolve();
 
-        // Keep TETR.IO's Pixi stage & background animating smoothly underneath
+        // Keep TETR.IO's Pixi stage & background animating underneath
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
           native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
         }
@@ -385,85 +386,59 @@ window.__runReplayExport = async function ({
           ctx.drawImage(native.foreground.view, 0, 0, native.foreground.view.width, native.foreground.view.height, 0, 0, width, height);
         }
 
-        const alpha = Math.min(1, rf / Math.max(1, Math.round(fps * 0.35)));
+        // Draw TETR.IO's #victory banner
+        const alpha = Math.min(1, vf / Math.max(1, Math.round(fps * 0.25)));
+        const bannerH = Math.round(310 * scale);
+        const bannerTop = Math.round(cy - bannerH / 2);
+        const contentW = Math.round(1120 * scale);
+        const leftX = Math.round(cx - contentW / 2);
+        const rightX = Math.round(cx + contentW / 2);
+
         ctx.save();
-        ctx.fillStyle = `rgba(8, 10, 16, ${0.8 * alpha})`;
+        ctx.globalAlpha = alpha;
+
+        // Subtle dark backdrop + crimson/gold victory band
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
         ctx.fillRect(0, 0, width, height);
 
-        ctx.globalAlpha = alpha;
+        const grad = ctx.createLinearGradient(0, bannerTop, width, bannerTop);
+        grad.addColorStop(0, 'rgba(60, 12, 24, 0.45)');
+        grad.addColorStop(0.5, 'rgba(115, 24, 42, 0.88)');
+        grad.addColorStop(1, 'rgba(60, 12, 24, 0.45)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, bannerTop, width, bannerH);
+
+        // Top & bottom thin glowing borders on the victory band
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(0, bannerTop, width, Math.max(1, Math.round(2 * scale)));
+        ctx.fillRect(0, bannerTop + bannerH - Math.max(1, Math.round(2 * scale)), width, Math.max(1, Math.round(2 * scale)));
+
+        // Top-left: "WINNER!"
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = `900 ${Math.round(38 * scale)}px ${font}`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 10 * scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('WINNER!', leftX, bannerTop + Math.round(28 * scale));
+
+        // Center: Glowing yellow/gold winner username
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        ctx.font = `900 ${Math.round(104 * scale)}px ${font}`;
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.85)';
+        ctx.shadowBlur = 24 * scale;
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(finalInfo.winner, cx, cy + Math.round(4 * scale));
 
-        // TETR.IO #victory style header
-        ctx.font = `bold ${Math.round(20 * scale)}px ${font}`;
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillText('WINNER!', cx, Math.round(145 * scale));
-
-        ctx.font = `900 ${Math.round(64 * scale)}px ${font}`;
-        ctx.fillStyle = finalInfo.winnerSide === 1 ? '#60a5fa' : '#f87171';
-        ctx.fillText(finalInfo.winner, cx, Math.round(215 * scale));
-
-        ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillText(`${scoreboard.title}  ·  ${finalInfo.s1} - ${finalInfo.s2}`, cx, Math.round(278 * scale));
-
-        // Player Result Cards
-        const cardW = Math.round(370 * scale);
-        const cardH = Math.round(330 * scale);
-        const cardY = Math.round(345 * scale);
-        const gap = Math.round(60 * scale);
-
-        const drawResultCard = (x, name, score, stats, isWinner, accentHex) => {
-          ctx.fillStyle = isWinner ? 'rgba(30, 41, 59, 0.95)' : 'rgba(17, 24, 39, 0.9)';
-          ctx.strokeStyle = isWinner ? '#fbbf24' : 'rgba(255,255,255,0.14)';
-          ctx.lineWidth = isWinner ? 3 * scale : 1.5 * scale;
-          ctx.beginPath();
-          ctx.roundRect(x, cardY, cardW, cardH, 14 * scale);
-          ctx.fill();
-          ctx.stroke();
-
-          if (isWinner) {
-            ctx.fillStyle = '#fbbf24';
-            ctx.font = `bold ${Math.round(15 * scale)}px ${font}`;
-            ctx.fillText('★ WINNER', x + cardW / 2, cardY + 28 * scale);
-          }
-
-          ctx.fillStyle = accentHex;
-          ctx.font = `bold ${Math.round(28 * scale)}px ${font}`;
-          ctx.fillText(name, x + cardW / 2, cardY + 74 * scale);
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${Math.round(56 * scale)}px ${font}`;
-          ctx.fillText(String(score), x + cardW / 2, cardY + 140 * scale);
-
-          ctx.fillStyle = '#cbd5e1';
-          ctx.font = `${Math.round(18 * scale)}px ${font}`;
-          const lines = [];
-          if (typeof stats?.apm === 'number') lines.push(`APM: ${stats.apm.toFixed(1)}`);
-          if (typeof stats?.pps === 'number') lines.push(`PPS: ${stats.pps.toFixed(2)}`);
-          if (typeof stats?.vs === 'number') lines.push(`VS: ${stats.vs.toFixed(1)}`);
-          if (lines.length === 0) lines.push(`ROUNDS WON: ${score}`);
-          lines.forEach((line, idx) => {
-            ctx.fillText(line, x + cardW / 2, cardY + (212 + idx * 34) * scale);
-          });
-        };
-
-        drawResultCard(
-          cx - gap / 2 - cardW,
-          scoreboard.p1Name,
-          finalInfo.s1,
-          finalInfo.p1Stats,
-          finalInfo.winnerSide === 1,
-          '#60a5fa'
-        );
-        drawResultCard(
-          cx + gap / 2,
-          scoreboard.p2Name,
-          finalInfo.s2,
-          finalInfo.p2Stats,
-          finalInfo.winnerSide === 2,
-          '#f87171'
-        );
+        // Bottom-right: Mode + FT (e.g. "TETRA LEAGUE FT5")
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.font = `900 ${Math.round(30 * scale)}px ${font}`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+        ctx.shadowBlur = 8 * scale;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(scoreboard.title, rightX, bannerTop + bannerH - Math.round(24 * scale));
 
         ctx.restore();
 
@@ -471,10 +446,10 @@ window.__runReplayExport = async function ({
         await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
         encodedCount++;
 
-        if (rf % Math.max(10, Math.round(fps / 4)) === 0) {
+        if (vf % Math.max(10, Math.round(fps / 4)) === 0) {
           previewCtx.drawImage(canvas, 0, 0, 320, 180);
           bridge.sendProgress({
-            stage: `Rendering Match Results (${((rf + 1) / fps).toFixed(1)}s)`,
+            stage: `Rendering Winner Screen (${((vf + 1) / fps).toFixed(1)}s)`,
             progress: 0.89,
             renderedSeconds: encodedCount / fps,
             frame: encodedCount,
