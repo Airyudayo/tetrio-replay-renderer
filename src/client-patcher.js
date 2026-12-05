@@ -176,25 +176,30 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
         soloStartRe,
         (m) => {
           const zenithStart =
-            `if(e.gamemode==="zenith"||e.gamemode==="zenithex"){` +
+            `;const __zi=${gameVar}.__zenithInit;` +
+            `if(__zi&&( __zi.gamemode==="zenith"||__zi.gamemode==="zenithex")){` +
             `${audioVar}.BgmPlaySmoothlyWithRandom("zenith");` +
             `${audioVar}.BgmDynSetParam("state",2);` +
-            `const __zm=e.replay?.options?.zenith_mods||[];` +
-            `${audioVar}.BgmDynSetParam("isExpert",e.gamemode==="zenithex"||__zm.includes("expert")?1:0);` +
-            `${audioVar}.BgmDynSetParam("isReverse",__zm.some(mod=>String(mod).endsWith("_reversed"))?1:0);` +
+            `${audioVar}.BgmDynSetParam("isExpert",__zi.gamemode==="zenithex"||__zi.mods.includes("expert")?1:0);` +
+            `${audioVar}.BgmDynSetParam("isReverse",__zi.mods.some(mod=>String(mod).endsWith("_reversed"))?1:0);` +
             `if(!${gameVar}.__zenithPres){` +
             `const __fakeMx={games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}};` +
             `${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},__fakeMx);` +
             `}` +
             `}else{${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");}`;
-          return m[0].replace(`${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");`, zenithStart);
+          return m[0]
+            .replace(
+              `${gameVar}.on("start",`,
+              `(${gameVar}.__zenithInit={gamemode:e.gamemode,mods:e.replay?.options?.zenith_mods||[]}),${gameVar}.on("start",`
+            )
+            .replace(`,${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");`, zenithStart);
         },
         'zenith_replay_start'
       );
 
       replaceOne(
         new RegExp(`${gameVar}\\.on\\("end",\\(function\\(\\)\\{${domFnVar}\\("replaytools"\\)\\.classList\\.add\\("disabled"\\),`),
-        (m) => `${m[0]}if(${gameVar}.__zenithPres){try{${gameVar}.__zenithPres.Stop()}catch{}${gameVar}.__zenithPres=null}`,
+        (m) => `${m[0].slice(0, -1)};if(${gameVar}.__zenithPres){try{${gameVar}.__zenithPres.Stop()}catch{}${gameVar}.__zenithPres=null}`,
         'zenith_replay_end'
       );
     }
