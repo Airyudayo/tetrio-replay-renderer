@@ -586,34 +586,41 @@ window.__runReplayExport = async function ({
       } catch {}
 
       let nativeResultImg = null;
-      if (singleplayer) {
-        // Step virtual clock ~0.7s so TETR.IO's Si.on("end") 500ms timeout populates #results DOM
-        for (let w = 0; w < 50; w++) {
-          window.__timeline.step(1000 / 60);
-          for (let s = 0; s < 4; s++) await Promise.resolve();
-          const resEl = document.getElementById('results');
-          if (resEl && !resEl.classList.contains('hidden')) break;
-        }
-        const resEl = document.getElementById('results');
-        if (resEl) {
-          const clone = resEl.cloneNode(true);
-          clone.classList.remove('hidden', 'thidden');
-          const headHtml = [...document.querySelectorAll('head link[rel="stylesheet"], head style')]
-            .map((el) => el.outerHTML)
-            .join('\n');
-          const dataUrl = await bridge.capturePage({
-            headHtml,
-            bodyClass: document.body.className,
-            resultsHtml: clone.outerHTML,
+      const targetResultId = singleplayer ? 'results' : 'multilog';
+      // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilog
+      for (let w = 0; w < 50; w++) {
+        window.__timeline.step(1000 / 60);
+        for (let s = 0; s < 4; s++) await Promise.resolve();
+        const resEl = document.getElementById(targetResultId);
+        if (resEl && !resEl.classList.contains('hidden')) break;
+      }
+      const resEl = document.getElementById(targetResultId);
+      if (resEl) {
+        const clone = resEl.cloneNode(true);
+        clone.classList.remove('hidden', 'thidden');
+        const headHtml = [...document.querySelectorAll('head link[rel="stylesheet"], head style')]
+          .map((el) => el.outerHTML)
+          .join('\n');
+        const bodyDataAttrs = [...document.body.attributes]
+          .filter((a) => a.name.startsWith('data-'))
+          .map((a) => `${a.name}="${String(a.value).replace(/"/g, '&quot;')}"`)
+          .join(' ');
+        const dataUrl = await bridge.capturePage({
+          headHtml,
+          htmlClass: document.documentElement.className,
+          htmlStyle: document.documentElement.getAttribute('style') || '',
+          bodyClass: document.body.className,
+          bodyStyle: document.body.getAttribute('style') || '',
+          bodyDataAttrs,
+          resultsHtml: clone.outerHTML,
+        });
+        if (dataUrl) {
+          nativeResultImg = await new Promise((resolve) => {
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = dataUrl;
           });
-          if (dataUrl) {
-            nativeResultImg = await new Promise((resolve) => {
-              const im = new Image();
-              im.onload = () => resolve(im);
-              im.onerror = () => resolve(null);
-              im.src = dataUrl;
-            });
-          }
         }
       }
 
