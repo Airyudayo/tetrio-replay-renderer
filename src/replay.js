@@ -94,7 +94,33 @@ async function readReplay(filePath) {
       if (e1?.alive && !e2?.alive) s1++;
       else if (e2?.alive && !e1?.alive) s2++;
     }
-    scoreboard = { title, p1Name, p2Name, perRound };
+
+    const lb1 = leaderboard.find((p) => (p.username || p.user?.username || '').toUpperCase() === p1Name) || leaderboard[0];
+    const lb2 = leaderboard.find((p) => (p.username || p.user?.username || '').toUpperCase() === p2Name) || leaderboard[1];
+    const winner = s1 > s2 ? p1Name : s2 > s1 ? p2Name : ((lb1?.wins || 0) >= (lb2?.wins || 0) ? p1Name : p2Name);
+
+    scoreboard = {
+      title,
+      p1Name,
+      p2Name,
+      perRound,
+      final: {
+        s1,
+        s2,
+        winner,
+        winnerSide: winner === p1Name ? 1 : 2,
+        p1Stats: {
+          apm: lb1?.stats?.apm ?? null,
+          pps: lb1?.stats?.pps ?? null,
+          vs: lb1?.stats?.vsscore ?? null,
+        },
+        p2Stats: {
+          apm: lb2?.stats?.apm ?? null,
+          pps: lb2?.stats?.pps ?? null,
+          vs: lb2?.stats?.vsscore ?? null,
+        },
+      },
+    };
   }
 
   return {
