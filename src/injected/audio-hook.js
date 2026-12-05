@@ -61,6 +61,20 @@
         return origTarget(v, t, c);
       };
 
+      const origCancel = node.gain.cancelScheduledValues.bind(node.gain);
+      node.gain.cancelScheduledValues = (t) => {
+        recordOp({ type: 'param', id, method: 'cancelScheduledValues', args: [t] });
+        return origCancel(t);
+      };
+
+      if (typeof node.gain.cancelAndHoldAtTime === 'function') {
+        const origCancelHold = node.gain.cancelAndHoldAtTime.bind(node.gain);
+        node.gain.cancelAndHoldAtTime = (t) => {
+          recordOp({ type: 'param', id, method: 'cancelAndHoldAtTime', args: [t] });
+          return origCancelHold(t);
+        };
+      }
+
       let gainVal = node.gain.value;
       Object.defineProperty(node.gain, 'value', {
         get: () => gainVal,
@@ -186,7 +200,7 @@
 
       const origStart = node.start.bind(node);
       node.start = (when = 0, offset = 0, duration) => {
-        recordOp({ type: 'start', id, when, offset, duration });
+        recordOp({ type: 'start', id, when, offset, duration, preFreeze: !window.__timeline?.active });
         if (window.__timeline?.active) return;
         return duration !== undefined ? origStart(when, offset, duration) : origStart(when, offset);
       };
@@ -245,13 +259,20 @@
           }
         } else if (op.type === 'setGainValue') {
           const g = nodes.get(op.id);
-          if (g) g.gain.setValueAtTime(op.value, op.time || 0);
+          if (g) {
+            try {
+              g.gain.setValueAtTime(op.value, op.time || 0);
+            } catch {}
+          }
         } else if (op.type === 'param') {
           const g = nodes.get(op.id);
           if (g && typeof g.gain[op.method] === 'function') {
-            g.gain[op.method](...op.args);
+            try {
+              g.gain[op.method](...op.args);
+            } catch {}
           }
         } else if (op.type === 'start') {
+          if (op.preFreeze) continue;
           const src = nodes.get(op.id);
           if (src && src.buffer) {
             try {

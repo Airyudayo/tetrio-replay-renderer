@@ -65,6 +65,9 @@ window.__runReplayExport = async function ({
   await new Promise((r) => setTimeout(r, 150));
 
   // 3. Freeze virtual clock right before starting replay playback
+  try {
+    native.audio?.BgmKill?.();
+  } catch {}
   window.__timeline.freeze();
   window.__timeline.restartOrigin();
   window.__offlineSfx.length = 0;
@@ -186,11 +189,23 @@ window.__runReplayExport = async function ({
         }
       }
 
-      // Let microtasks settle deterministically
+      // Let microtasks settle deterministically and wait for any newly triggered BGM fetch/decode
       for (let s = 0; s < 8; s++) await Promise.resolve();
+      if (window.__offlineBgmJobs?.size) {
+        await Promise.allSettled([...window.__offlineBgmJobs]);
+      }
 
-      if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
-        native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
+      if (native.app.stage?.children?.length > 0) {
+        const bgStage = native.app.stage.children[0];
+        if (bgOpacity < 100) {
+          bgStage.alpha = Math.max(0, Math.min(1, bgOpacity / 100));
+        }
+        if (native.soloReplay?.__zenithPres && !bgStage.__zenithBrightnessFilter && native.pixi?.ColorMatrixFilter) {
+          const cm = new native.pixi.ColorMatrixFilter();
+          cm.brightness(1.28, false);
+          bgStage.filters = [...(bgStage.filters || []), cm];
+          bgStage.__zenithBrightnessFilter = cm;
+        }
       }
 
       // Render Pixi stage to WebGL canvas synchronously (with clearBeforeRender = true)
@@ -563,6 +578,15 @@ window.__runReplayExport = async function ({
   }
 
   // 5. Render offline audio (BGM + SFX) aligned per round
+  if (native.soloReplay?.__zenithPres) {
+    try {
+      native.soloReplay.__zenithPres.Stop();
+    } catch {}
+    native.soloReplay.__zenithPres = null;
+  }
+  if (window.__offlineBgmJobs?.size) {
+    await Promise.allSettled([...window.__offlineBgmJobs]);
+  }
   bridge.sendProgress({ stage: 'Mixing BGM & SFX audio...', progress: 0.9 });
   const totalTimelineSec = Math.max(0.1, window.__timeline.seconds + 0.1);
   const audioCtx = window.__offlinePrimaryAudioCtx || native.audio?._context;

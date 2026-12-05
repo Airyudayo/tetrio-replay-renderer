@@ -164,7 +164,7 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
     'countdown_count_3'
   );
 
-  // 12. Enable Zenith Tower dynamic background & music when replaying Quick Play 2 (zenith / zenithex)
+  // 12. Enable Zenith Tower dynamic background & music from frame 0 when replaying Quick Play 2 (zenith / zenithex)
   if (trVar) {
     const soloStartRe = new RegExp(
       `([a-zA-Z_$][\\w$]*)=new [a-zA-Z_$][\\w$]*\\("replay",\\{replay:\\w+\\}\\),[^;]*\\1\\.on\\("start",\\(function\\(\\)\\{${domFnVar}\\("replaytools"\\)\\.classList\\.remove\\("disabled"\\),${audioVar}\\.BgmPlaySmoothly\\("shiroi-hyoutan"\\);`
@@ -175,32 +175,27 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
       replaceOne(
         soloStartRe,
         (m) => {
+          const zenithInit =
+            `(${gameVar}.__zenithInit={gamemode:e.gamemode,mods:e.replay?.options?.zenith_mods||[]}),` +
+            `((e.gamemode==="zenith"||e.gamemode==="zenithex")&&(` +
+            `${audioVar}.BgmPlaySmoothlyWithRandom("zenith"),` +
+            `${audioVar}.BgmDynSetParam("state",2),` +
+            `${audioVar}.BgmDynSetParam("isExpert",e.gamemode==="zenithex"||${gameVar}.__zenithInit.mods.includes("expert")?1:0),` +
+            `${audioVar}.BgmDynSetParam("isReverse",${gameVar}.__zenithInit.mods.some(mod=>String(mod).endsWith("_reversed"))?1:0),` +
+            `(!${gameVar}.__zenithPres&&(${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},{games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}}),${gameVar}.__zenithPres._panelSoil?.darkover&&(${gameVar}.__zenithPres._panelSoil.darkover.alpha=0)))` +
+            `)),` +
+            `${gameVar}.on("start",`;
           const zenithStart =
             `;const __zi=${gameVar}.__zenithInit;` +
-            `if(__zi&&( __zi.gamemode==="zenith"||__zi.gamemode==="zenithex")){` +
+            `if(__zi&&(__zi.gamemode==="zenith"||__zi.gamemode==="zenithex")){` +
             `${audioVar}.BgmPlaySmoothlyWithRandom("zenith");` +
             `${audioVar}.BgmDynSetParam("state",2);` +
-            `${audioVar}.BgmDynSetParam("isExpert",__zi.gamemode==="zenithex"||__zi.mods.includes("expert")?1:0);` +
-            `${audioVar}.BgmDynSetParam("isReverse",__zi.mods.some(mod=>String(mod).endsWith("_reversed"))?1:0);` +
-            `if(!${gameVar}.__zenithPres){` +
-            `const __fakeMx={games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}};` +
-            `${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},__fakeMx);` +
-            `}` +
             `}else{${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");}`;
           return m[0]
-            .replace(
-              `${gameVar}.on("start",`,
-              `(${gameVar}.__zenithInit={gamemode:e.gamemode,mods:e.replay?.options?.zenith_mods||[]}),${gameVar}.on("start",`
-            )
+            .replace(`${gameVar}.on("start",`, zenithInit)
             .replace(`,${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");`, zenithStart);
         },
         'zenith_replay_start'
-      );
-
-      replaceOne(
-        new RegExp(`${gameVar}\\.on\\("end",\\(function\\(\\)\\{${domFnVar}\\("replaytools"\\)\\.classList\\.add\\("disabled"\\),`),
-        (m) => `${m[0].slice(0, -1)};if(${gameVar}.__zenithPres){try{${gameVar}.__zenithPres.Stop()}catch{}${gameVar}.__zenithPres=null}`,
-        'zenith_replay_end'
       );
     }
   }
