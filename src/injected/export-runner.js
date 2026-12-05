@@ -349,7 +349,7 @@ window.__runReplayExport = async function ({
     });
     if (!roundFinished) finishedAll = false;
 
-    // Play TETR.IO's built-in victory SFX + render TETR.IO's exact #victory animation (zero capturePage stalls)
+    // Play TETR.IO's built-in victory SFX + render TETR.IO's exact #victory CSS @keyframes animation
     const isFinalRound = rIdx === targetRounds.length - 1 && (singleplayer || roundNum === roundCount);
     if (isFinalRound && !singleplayer && scoreboard?.final) {
       const finalInfo = scoreboard.final;
@@ -357,9 +357,69 @@ window.__runReplayExport = async function ({
         native.audio?.SePlay?.('victory');
       } catch {}
 
-      const victoryFrames = Math.round(fps * 4.5);
+      const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+      const easeOut = (t) => 1 - Math.pow(1 - t, 2);
+      const sampleKeyframes = (p, frames, easeFn) => {
+        if (p <= frames[0].p) return frames[0];
+        const last = frames[frames.length - 1];
+        if (p >= last.p) return last;
+        for (let i = 0; i < frames.length - 1; i++) {
+          const a = frames[i];
+          const b = frames[i + 1];
+          if (p >= a.p && p <= b.p) {
+            const u = easeFn((p - a.p) / (b.p - a.p));
+            const out = {};
+            for (const k of Object.keys(a)) {
+              if (k !== 'p') out[k] = a[k] + (b[k] - a[k]) * u;
+            }
+            return out;
+          }
+        }
+        return last;
+      };
+
+      const kfVictory = [
+        { p: 0, opacity: 0 },
+        { p: 0.05, opacity: 1 },
+        { p: 0.9, opacity: 1 },
+        { p: 1, opacity: 0 },
+      ];
+      const kfHeader = [
+        { p: 0, tx: 96, br: 1 },
+        { p: 0.2, tx: 6, br: 1 },
+        { p: 0.25, tx: 5, br: 2 },
+        { p: 0.9, tx: 3, br: 1 },
+        { p: 1, tx: -54, br: 1 },
+      ];
+      const kfShine = [
+        { p: 0, scaleY: 0.5, opacity: 0 },
+        { p: 0.05, scaleY: 1, opacity: 1 },
+        { p: 0.9, scaleY: 1.5, opacity: 1 },
+        { p: 1, scaleY: 2.5, opacity: 1 },
+      ];
+      const kfRadial = [
+        { p: 0, scale: 1, opacity: 0 },
+        { p: 0.1, scale: 1, opacity: 1 },
+        { p: 1, scale: 1.5, opacity: 0 },
+      ];
+      const kfVictor = [
+        { p: 0, tx: 92, br: 1 },
+        { p: 0.05, tx: 2, br: 2 },
+        { p: 0.1, tx: 1.75, br: 1.1 },
+        { p: 0.9, tx: -1, br: 1 },
+        { p: 1, tx: -58, br: 1 },
+      ];
+      const kfSub = [
+        { p: 0, tx: 108, br: 1 },
+        { p: 0.05, tx: 1, br: 2 },
+        { p: 0.9, tx: -1, br: 1 },
+        { p: 1, tx: -42, br: 1 },
+      ];
+
+      const victoryFrames = Math.round(fps * 5.0);
       const vw = width / 100;
       const vh = height / 100;
+      const maxRadius = Math.hypot(width, height) / 2;
       let victorySimSteps = 0;
 
       for (let vf = 0; vf < victoryFrames; vf++) {
@@ -386,65 +446,94 @@ window.__runReplayExport = async function ({
         }
 
         const tSec = vf / fps;
-        const bgAlpha = Math.min(1, tSec / 0.35);
+        const vState = sampleKeyframes(tSec / 5.0, kfVictory, easeInOut);
 
         ctx.save();
         // #victory backdrop (#0008)
-        ctx.fillStyle = `rgba(0, 0, 0, ${0.53 * bgAlpha})`;
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.533 * vState.opacity).toFixed(4)})`;
         ctx.fillRect(0, 0, width, height);
 
-        // #victory_shine & #victory_victor (appear at 0.8s with smooth fade/scale)
-        const shineT = Math.max(0, Math.min(1, (tSec - 0.6) / 0.35));
-        if (shineT > 0) {
-          ctx.save();
-          ctx.globalAlpha = shineT;
-          const shineTop = 50 * vh - 9 * vw;
-          const shineH = 18 * vw;
-          const shineGrad = ctx.createLinearGradient(0, shineTop, 0, shineTop + shineH);
-          shineGrad.addColorStop(0, 'rgba(255, 221, 0, 0)');
-          shineGrad.addColorStop(0.5, 'rgba(255, 221, 0, 0.16)');
-          shineGrad.addColorStop(1, 'rgba(255, 221, 0, 0)');
-          ctx.fillStyle = shineGrad;
-          ctx.fillRect(0, shineTop, width, shineH);
+        // #victory_radial (4s 1s VC_radial linear both)
+        if (tSec >= 1.0) {
+          const rad = sampleKeyframes((tSec - 1.0) / 4.0, kfRadial, (t) => t);
+          const radAlpha = rad.opacity * vState.opacity;
+          if (radAlpha > 0.001) {
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${(0.024 * radAlpha).toFixed(4)})`;
+            const ringStep = 20 * rad.scale;
+            ctx.lineWidth = 10 * rad.scale;
+            for (let r = 15 * rad.scale; r < maxRadius; r += ringStep) {
+              ctx.beginPath();
+              ctx.arc(50 * vw, 50 * vh, r, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
 
-          // #victory_victor (centered glowing gold/orange text)
+          // #victory_shine (4s 1s VC_shine ease-in-out both)
+          const shine = sampleKeyframes((tSec - 1.0) / 4.0, kfShine, easeInOut);
+          const shineAlpha = shine.opacity * vState.opacity;
+          if (shineAlpha > 0.001) {
+            ctx.save();
+            ctx.globalAlpha = shineAlpha;
+            const shineH = 18 * vw * shine.scaleY;
+            const shineTop = 50 * vh - shineH / 2;
+            const shineGrad = ctx.createLinearGradient(0, shineTop, 0, shineTop + shineH);
+            shineGrad.addColorStop(0, 'rgba(255, 221, 0, 0)');
+            shineGrad.addColorStop(0.5, 'rgba(255, 221, 0, 0.133)');
+            shineGrad.addColorStop(1, 'rgba(255, 221, 0, 0)');
+            ctx.fillStyle = shineGrad;
+            ctx.fillRect(0, shineTop, width, shineH);
+            ctx.restore();
+          }
+
+          // #victory_victor (4s 1s VC_victor ease-in-out both)
+          const vic = sampleKeyframes((tSec - 1.0) / 4.0, kfVictor, easeInOut);
+          ctx.save();
+          ctx.globalAlpha = vState.opacity;
+          if (vic.br > 1.01) ctx.filter = `brightness(${vic.br.toFixed(2)})`;
           ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
+          ctx.textBaseline = 'top';
           ctx.font = `900 ${Math.round(8 * vw)}px ${font}`;
           ctx.shadowColor = '#ffff00';
-          ctx.shadowBlur = 1.2 * vw;
+          ctx.shadowBlur = 1.0 * vw;
           ctx.fillStyle = '#ffaa00';
-          ctx.fillText(finalInfo.winner, 50 * vw, 50 * vh);
+          const victorX = 50 * vw + vic.tx * vw;
+          const victorY = 50 * vh - 3.5 * vw;
+          ctx.fillText(finalInfo.winner, victorX, victorY);
           ctx.lineWidth = Math.max(1, 0.08 * vw);
           ctx.strokeStyle = '#ffff00';
-          ctx.strokeText(finalInfo.winner, 50 * vw, 50 * vh);
+          ctx.strokeText(finalInfo.winner, victorX, victorY);
           ctx.restore();
         }
 
-        // #victory_header ("WINNER!" at top-left of band)
+        // #victory_header (5s VC_header ease-out both)
+        const hdr = sampleKeyframes(tSec / 5.0, kfHeader, easeOut);
         ctx.save();
-        ctx.globalAlpha = Math.min(1, tSec / 0.3);
+        ctx.globalAlpha = vState.opacity;
+        if (hdr.br > 1.01) ctx.filter = `brightness(${hdr.br.toFixed(2)})`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.font = `900 ${Math.round(4 * vw)}px ${font}`;
         ctx.shadowColor = '#ffffff';
         ctx.shadowBlur = 8;
         ctx.fillStyle = '#ffffff';
-        ctx.fillText('WINNER!', 8 * vw, 50 * vh - 9 * vw);
+        ctx.fillText('WINNER!', (8 + hdr.tx) * vw, 50 * vh - 9 * vw);
         ctx.restore();
 
-        // #victory_sub (mode + FT at bottom-right of band, appears at 1.4s)
-        const subT = Math.max(0, Math.min(1, (tSec - 1.4) / 0.35));
-        if (subT > 0) {
+        // #victory_sub (3s 2s VC_sub ease-in-out both)
+        if (tSec >= 2.0) {
+          const sub = sampleKeyframes((tSec - 2.0) / 3.0, kfSub, easeInOut);
           ctx.save();
-          ctx.globalAlpha = subT;
+          ctx.globalAlpha = vState.opacity;
+          if (sub.br > 1.01) ctx.filter = `brightness(${sub.br.toFixed(2)})`;
           ctx.textAlign = 'right';
           ctx.textBaseline = 'top';
           ctx.font = `900 ${Math.round(2.5 * vw)}px ${font}`;
           ctx.shadowColor = '#ffffff';
           ctx.shadowBlur = 8;
           ctx.fillStyle = '#ffffff';
-          ctx.fillText(scoreboard.title, 92 * vw, 50 * vh + 5 * vw);
+          ctx.fillText(scoreboard.title, (92 + sub.tx) * vw, 50 * vh + 5 * vw);
           ctx.restore();
         }
 
