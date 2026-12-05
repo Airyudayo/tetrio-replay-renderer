@@ -600,6 +600,15 @@ window.__runReplayExport = async function ({
       if (resEl) {
         const clone = resEl.cloneNode(true);
         clone.classList.remove('hidden', 'thidden');
+        const headerEl = document.getElementById('header');
+        let headerHtml = '';
+        if (headerEl) {
+          const headerClone = headerEl.cloneNode(true);
+          headerClone.classList.remove('hidden', 'thidden');
+          const ht = headerClone.querySelector('#header_text');
+          if (ht && !ht.textContent?.trim()) ht.textContent = 'RESULTS';
+          headerHtml = headerClone.outerHTML;
+        }
         const footerEl = document.getElementById('footer');
         let footerHtml = '';
         if (footerEl) {
@@ -621,6 +630,7 @@ window.__runReplayExport = async function ({
           bodyClass: document.body.className,
           bodyStyle: document.body.getAttribute('style') || '',
           bodyDataAttrs,
+          headerHtml,
           resultsHtml: clone.outerHTML,
           footerHtml,
         });

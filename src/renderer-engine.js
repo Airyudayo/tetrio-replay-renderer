@@ -175,13 +175,14 @@ async function renderReplay({
       });
       const extraCss = `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 8.5vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
-        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 6vh !important; margin: 0 auto !important; }
+        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 8vh !important; padding-bottom: 6vh !important; margin: 0 auto !important; }
+        #header { position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
         #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
-        #footer_buttons, #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
+        #social_tray, #sig_bar, #notifications, #header_user, #footer_buttons, #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
       `;
-      const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.resultsHtml}${payload.footerHtml || ''}</body></html>`;
+      const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.headerHtml || ''}${payload.resultsHtml}${payload.footerHtml || ''}</body></html>`;
       await offWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, {
         baseURLForDataURL: 'https://tetr.io/',
       });
