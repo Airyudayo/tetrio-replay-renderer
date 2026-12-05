@@ -58,7 +58,7 @@ window.__runReplayExport = async function ({
     if (startEl && startEl.offsetParent !== null) break;
     await new Promise((r) => setTimeout(r, 200));
   }
-  if (!startEl) throw new Error('TETR.IO did not open replay import dialog.');
+  if (!startEl || startEl.offsetParent === null) throw new Error('TETR.IO did not open replay import dialog.');
 
   // Ensure TETR.IO's stage layout is centered for the window size before freezing
   window.dispatchEvent(new Event('resize'));
@@ -94,7 +94,6 @@ window.__runReplayExport = async function ({
   bridge.notifyEncoderMode('ffmpeg-pipe');
 
   // 4. Simulation & Frame Capture Loop across all selected rounds
-  const soloGames = singleplayer ? [native.soloReplay] : null;
   const maxFramesPerRound = Math.ceil(maxSeconds * fps);
   const roundRanges = [];
   const wallStart = window.__timeline.wallNow();
@@ -163,16 +162,17 @@ window.__runReplayExport = async function ({
         totalSimFrames++;
       }
 
-      const games = soloGames || native.games;
+      const games = singleplayer ? null : native.games;
       const rt = document.getElementById('replaytools');
+      const replayEl = document.getElementById('replay');
       if (
-        (games && games.length > 0) ||
-        (rt && !rt.classList.contains('disabled') && !rt.classList.contains('hidden'))
+        (!rt || !rt.classList.contains('hidden')) &&
+        ((games && games.length > 0) || (rt && !rt.classList.contains('disabled')))
       ) {
         started = true;
       }
 
-      if (started && rt && rt.classList.contains('hidden')) {
+      if (started && ((rt && rt.classList.contains('hidden')) || (replayEl && replayEl.classList.contains('hidden')))) {
         roundFinished = true;
         break;
       }

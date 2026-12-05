@@ -28,7 +28,10 @@ async function readReplay(filePath) {
 
   if (singleplayer) {
     const events = replay.replay?.events || replay.events || [];
-    const lastFrame = events.reduce((max, ev) => Math.max(max, Number(ev?.frame) || 0), 0);
+    const lastFrame = Math.max(
+      Number(replay.replay?.frames) || 0,
+      events.reduce((max, ev) => Math.max(max, Number(ev?.frame) || 0), 0)
+    );
     const username =
       replay.user?.username ||
       replay.endcontext?.user?.username ||
