@@ -203,6 +203,7 @@ async function renderReplay({
 
   try {
     if (aborted) throw new Error('Render stopped by user.');
+    win.setMenuBarVisibility(false);
     win.webContents.on('console-message', (_ev, level, message) => {
       if (level >= 3) console.error('[TETR.IO render error]', message);
     });
