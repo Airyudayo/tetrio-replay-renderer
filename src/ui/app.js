@@ -145,11 +145,74 @@ const rangeBindings = [
   [sfxVolumeRange, sfxVolumeVal],
 ];
 
+const ENGINE_STORAGE_KEY = 'engineConfig';
+const engineValueControls = [
+  ['graphics', graphicsSelect],
+  ['bgOpacity', bgOpacityRange],
+  ['boardOpacity', boardOpacityRange],
+  ['gridOpacity', gridOpacityRange],
+  ['shadowOpacity', shadowOpacityRange],
+  ['particles', particlesRange],
+  ['bloom', bloomRange],
+  ['chroma', chromaRange],
+  ['flashwave', flashwaveRange],
+  ['bounciness', bouncinessRange],
+  ['shakiness', shakinessRange],
+  ['bgmVolume', bgmVolumeRange],
+  ['sfxVolume', sfxVolumeRange],
+  ['actionText', actionTextSelect],
+];
+const engineCheckControls = [
+  ['colorShadow', colorShadowCheck],
+  ['kos', kosCheck],
+  ['fire', fireCheck],
+  ['spin', spinCheck],
+  ['invert', invertCheck],
+];
+
+function saveEngineConfig() {
+  try {
+    const data = {};
+    for (const [key, el] of engineValueControls) data[key] = el.value;
+    for (const [key, el] of engineCheckControls) data[key] = el.checked;
+    localStorage.setItem(ENGINE_STORAGE_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function loadEngineConfig() {
+  try {
+    const raw = localStorage.getItem(ENGINE_STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object') return;
+    for (const [key, el] of engineValueControls) {
+      if (data[key] !== undefined) el.value = String(data[key]);
+    }
+    for (const [key, el] of engineCheckControls) {
+      if (typeof data[key] === 'boolean') el.checked = data[key];
+    }
+    for (const [input, label] of rangeBindings) {
+      label.textContent = `${input.value}%`;
+    }
+  } catch {}
+}
+
 for (const [input, label] of rangeBindings) {
   input.addEventListener('input', () => {
     label.textContent = `${input.value}%`;
+    saveEngineConfig();
   });
 }
+
+for (const [, el] of [
+  ['graphics', graphicsSelect],
+  ['actionText', actionTextSelect],
+  ...engineCheckControls,
+]) {
+  el.addEventListener('change', saveEngineConfig);
+}
+
+loadEngineConfig();
 
 resetEngineBtn.addEventListener('click', () => {
   graphicsSelect.value = 'high';
@@ -174,6 +237,7 @@ resetEngineBtn.addEventListener('click', () => {
   for (const [input, label] of rangeBindings) {
     label.textContent = `${input.value}%`;
   }
+  saveEngineConfig();
 });
 
 let selectedReplayPath = null;
