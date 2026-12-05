@@ -372,13 +372,17 @@ window.__runReplayExport = async function ({
         vic.classList.remove('hidden');
       }
 
-      const victoryFrames = Math.round(fps * 4.0);
+      const victoryFrames = Math.round(fps * 5.0);
       const scale = height / 1080;
       const cx = width / 2;
       const cy = height / 2;
       let victorySimSteps = 0;
       let cachedImg = null;
       let captureDisabled = false;
+
+      // Pause #victory CSS animations so we can scrub them deterministically with virtual time
+      const vicAnims = vic ? vic.getAnimations({ subtree: true }) : [];
+      for (const anim of vicAnims) anim.pause();
 
       const loadImg = (dataUrl) =>
         new Promise((resolve) => {
@@ -396,6 +400,14 @@ window.__runReplayExport = async function ({
         }
         for (let s = 0; s < 4; s++) await Promise.resolve();
 
+        // Advance #victory CSS animations in exact sync with video frame time
+        const animMs = (vf / fps) * 1000;
+        for (const anim of vicAnims) {
+          try {
+            anim.currentTime = animMs;
+          } catch {}
+        }
+
         // Keep TETR.IO's Pixi stage animating underneath
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
           native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
@@ -404,7 +416,7 @@ window.__runReplayExport = async function ({
         native.app.renderer.render(native.app.stage);
 
         // Capture TETR.IO's real composited #victory DOM + WebGL canvas
-        if (!captureDisabled && (vf % 4 === 0 || !cachedImg)) {
+        if (!captureDisabled && (vf % 2 === 0 || !cachedImg)) {
           const dataUrl = await bridge.capturePage();
           if (dataUrl) {
             const loaded = await loadImg(dataUrl);
