@@ -172,6 +172,7 @@ let selectedReplayPath = null;
 let lastOutputPath = null;
 let busy = false;
 let totalReplayRounds = 0;
+let isSingleplayerReplay = false;
 
 function getSelectedRoundsSpec() {
   const boxes = [...roundsChecklist.querySelectorAll('input[type="checkbox"]')];
@@ -201,6 +202,7 @@ function updateRoundsSummary() {
 
 function populateRoundsChecklist(roundCount, singleplayer = false) {
   totalReplayRounds = roundCount;
+  isSingleplayerReplay = Boolean(singleplayer);
   roundsChecklist.innerHTML = '';
   roundsDropdownMenu.classList.add('hidden');
 
@@ -262,6 +264,7 @@ roundsNoneBtn.addEventListener('click', () => {
 
 function updateButtons() {
   const anyRoundSelected =
+    isSingleplayerReplay ||
     totalReplayRounds === 0 ||
     roundsChecklist.querySelectorAll('input[type="checkbox"]:checked').length > 0;
   renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim() || !anyRoundSelected;
