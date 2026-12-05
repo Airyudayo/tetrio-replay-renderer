@@ -41,6 +41,9 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
   if (!preloadMatch) throw new Error('TETR.IO patch mismatch: preload controller not found');
   const preloadVar = preloadMatch[1];
 
+  const trMatch = source.match(/(\w+)\.Zenith=class extends \1/);
+  const trVar = trMatch ? trMatch[1] : null;
+
   // 1. Offline anonymous entry bypass
   replaceOne(
     new RegExp(`${domFnVar}\\("entry_button"\\)\\.addEventListener\\("click",\\(function\\(e\\)\\{let t=`),
@@ -160,6 +163,42 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
     'for(let t=(window.__enableReplayCountdown?3:e.countdown_count);t>0;t--)',
     'countdown_count_3'
   );
+
+  // 12. Enable Zenith Tower dynamic background & music when replaying Quick Play 2 (zenith / zenithex)
+  if (trVar) {
+    const soloStartRe = new RegExp(
+      `([a-zA-Z_$][\\w$]*)=new [a-zA-Z_$][\\w$]*\\("replay",\\{replay:\\w+\\}\\),[^;]*\\1\\.on\\("start",\\(function\\(\\)\\{${domFnVar}\\("replaytools"\\)\\.classList\\.remove\\("disabled"\\),${audioVar}\\.BgmPlaySmoothly\\("shiroi-hyoutan"\\);`
+    );
+    const soloMatchStart = source.match(soloStartRe);
+    if (soloMatchStart) {
+      const gameVar = soloMatchStart[1];
+      replaceOne(
+        soloStartRe,
+        (m) => {
+          const zenithStart =
+            `if(e.gamemode==="zenith"||e.gamemode==="zenithex"){` +
+            `${audioVar}.BgmPlaySmoothlyWithRandom("zenith");` +
+            `${audioVar}.BgmDynSetParam("state",2);` +
+            `const __zm=e.replay?.options?.zenith_mods||[];` +
+            `${audioVar}.BgmDynSetParam("isExpert",e.gamemode==="zenithex"||__zm.includes("expert")?1:0);` +
+            `${audioVar}.BgmDynSetParam("isReverse",__zm.some(mod=>String(mod).endsWith("_reversed"))?1:0);` +
+            `if(!${gameVar}.__zenithPres){` +
+            `const __fakeMx={games:{self:${gameVar},spec:null,get:()=>null,set:()=>{},delete:()=>{}},Find:()=>null,SetSpectate:()=>{},SetPresentation:()=>{}};` +
+            `${gameVar}.__zenithPres=new ${trVar}.Zenith({active:[${gameVar}],inactive:[],primary:${gameVar}},__fakeMx);` +
+            `}` +
+            `}else{${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");}`;
+          return m[0].replace(`${audioVar}.BgmPlaySmoothly("shiroi-hyoutan");`, zenithStart);
+        },
+        'zenith_replay_start'
+      );
+
+      replaceOne(
+        new RegExp(`${gameVar}\\.on\\("end",\\(function\\(\\)\\{${domFnVar}\\("replaytools"\\)\\.classList\\.add\\("disabled"\\),`),
+        (m) => `${m[0]}if(${gameVar}.__zenithPres){try{${gameVar}.__zenithPres.Stop()}catch{}${gameVar}.__zenithPres=null}`,
+        'zenith_replay_end'
+      );
+    }
+  }
 
   return source;
 }
