@@ -175,12 +175,16 @@ async function renderReplay({
       });
       const extraCss = `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 8.5vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 60px !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
-        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 8vh !important; padding-bottom: 6vh !important; margin: 0 auto !important; }
-        #header { position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
-        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
-        #social_tray, #sig_bar, #notifications, #header_user, #footer_buttons, #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
+        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 64px !important; padding-bottom: 44px !important; margin: 0 auto !important; }
+        #header { position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important; height: 44px !important; background: rgba(24, 38, 28, 0.92) !important; border-bottom: 1.5px solid rgba(110, 175, 125, 0.48) !important; display: flex !important; align-items: center !important; padding: 0 20px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
+        #header > *:not(#header_text) { display: none !important; }
+        #header_text { font-family: HUN, sans-serif !important; font-size: 24px !important; font-weight: 700 !important; letter-spacing: 0.08em !important; color: #b6e3be !important; text-transform: uppercase !important; line-height: 1 !important; }
+        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; height: 34px !important; background: rgba(24, 38, 28, 0.92) !important; border-top: 1.5px solid rgba(110, 175, 125, 0.48) !important; display: flex !important; align-items: center !important; padding: 0 18px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
+        #footer > *:not(#footer_text) { display: none !important; }
+        #footer_text { font-family: HUN, sans-serif !important; font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0.04em !important; color: #d8f3dc !important; text-transform: uppercase !important; line-height: 1 !important; white-space: nowrap !important; }
+        #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
       `;
       const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.headerHtml || ''}${payload.resultsHtml}${payload.footerHtml || ''}</body></html>`;
       await offWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, {
@@ -190,12 +194,15 @@ async function renderReplay({
       const layoutInfo = await offWin.webContents
         .executeJavaScript(`(() => {
           const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
+          const playersEl = document.getElementById('multilogplayers');
           const ml = document.getElementById('multilog');
           const ft = document.getElementById('footer');
           const footerH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
-          const roundsTop = ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0;
+          const roundsTop = playersEl
+            ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
+            : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
           return {
-            fullH: el ? Math.ceil(el.scrollHeight + footerH + 24) : ${height},
+            fullH: el ? Math.ceil(el.scrollHeight) : ${height},
             roundsTop,
             footerH,
           };
