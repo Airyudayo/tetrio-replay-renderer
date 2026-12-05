@@ -587,6 +587,7 @@ window.__runReplayExport = async function ({
 
       let nativeResultImg = null;
       let resultRoundsTop = 0;
+      let resultFooterH = 0;
       const targetResultId = singleplayer ? 'results' : 'multilogview';
       // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilogview
       for (let w = 0; w < 50; w++) {
@@ -599,6 +600,13 @@ window.__runReplayExport = async function ({
       if (resEl) {
         const clone = resEl.cloneNode(true);
         clone.classList.remove('hidden', 'thidden');
+        const footerEl = document.getElementById('footer');
+        let footerHtml = '';
+        if (footerEl) {
+          const footerClone = footerEl.cloneNode(true);
+          footerClone.classList.remove('hidden', 'thidden');
+          footerHtml = footerClone.outerHTML;
+        }
         const headHtml = [...document.querySelectorAll('head link[rel="stylesheet"], head style')]
           .map((el) => el.outerHTML)
           .join('\n');
@@ -614,9 +622,11 @@ window.__runReplayExport = async function ({
           bodyStyle: document.body.getAttribute('style') || '',
           bodyDataAttrs,
           resultsHtml: clone.outerHTML,
+          footerHtml,
         });
         const dataUrl = typeof captured === 'string' ? captured : captured?.dataUrl;
         resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
+        resultFooterH = typeof captured === 'object' && captured ? Number(captured.footerH) || 0 : 0;
         if (dataUrl) {
           nativeResultImg = await new Promise((resolve) => {
             const im = new Image();
@@ -764,11 +774,19 @@ window.__runReplayExport = async function ({
             const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
             scrollY = Math.round(maxScrollY * easeScroll);
           }
-          if (resultRoundsTop > 0 && resultRoundsTop < height) {
-            // Keep player score header pinned at the top, scroll only the #multilog rounds list
+          const footerH = resultFooterH > 0 && resultFooterH < height ? resultFooterH : 0;
+          if (resultRoundsTop > 0 && resultRoundsTop < height - footerH) {
+            // Keep player score header fixed at top & #footer fixed at bottom, scroll only #multilog rounds
             ctx.drawImage(nativeResultImg, 0, 0, width, resultRoundsTop, 0, 0, width, resultRoundsTop);
-            const viewH = height - resultRoundsTop;
+            const viewH = height - resultRoundsTop - footerH;
             ctx.drawImage(nativeResultImg, 0, resultRoundsTop + scrollY, width, viewH, 0, resultRoundsTop, width, viewH);
+            if (footerH > 0) {
+              ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
+            }
+          } else if (footerH > 0 && maxScrollY > 0) {
+            const viewH = height - footerH;
+            ctx.drawImage(nativeResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
+            ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
           } else {
             ctx.drawImage(nativeResultImg, 0, scrollY, width, height, 0, 0, width, height);
           }

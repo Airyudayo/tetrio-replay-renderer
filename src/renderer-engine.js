@@ -177,10 +177,11 @@ async function renderReplay({
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
         #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
-        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 4vh !important; margin: 0 auto !important; }
-        #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
+        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 6vh !important; margin: 0 auto !important; }
+        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
+        #footer_buttons, #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
       `;
-      const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.resultsHtml}</body></html>`;
+      const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.resultsHtml}${payload.footerHtml || ''}</body></html>`;
       await offWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`, {
         baseURLForDataURL: 'https://tetr.io/',
       });
@@ -189,13 +190,16 @@ async function renderReplay({
         .executeJavaScript(`(() => {
           const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
           const ml = document.getElementById('multilog');
+          const ft = document.getElementById('footer');
+          const footerH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
           const roundsTop = ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0;
           return {
-            fullH: el ? Math.ceil(el.scrollHeight + 24) : ${height},
+            fullH: el ? Math.ceil(el.scrollHeight + footerH + 24) : ${height},
             roundsTop,
+            footerH,
           };
         })()`)
-        .catch(() => ({ fullH: height, roundsTop: 0 }));
+        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0 }));
       const targetH = Math.max(height, Math.min(height * 4, Number(layoutInfo.fullH) || height));
       if (targetH > height) {
         latestImage = null;
@@ -210,6 +214,7 @@ async function renderReplay({
       return {
         dataUrl: latestImage.toDataURL(),
         roundsTop: Number(layoutInfo.roundsTop) || 0,
+        footerH: Number(layoutInfo.footerH) || 0,
       };
     } catch {
       return null;
