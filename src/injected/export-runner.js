@@ -27,6 +27,8 @@ window.__runReplayExport = async function ({
       btn.click();
       offlineEntered = true;
     }
+    const patchClose = document.querySelector('.patchnotes .pri, .patchnotes button');
+    if (patchClose) patchClose.click();
     if (
       window.__native &&
       preload &&
@@ -347,12 +349,18 @@ window.__runReplayExport = async function ({
     });
     if (!roundFinished) finishedAll = false;
 
-    // Capture TETR.IO's default round-ending animation + #results screen via capturePage() at the end of the match
+    // Capture TETR.IO's default round-ending animation + #results screen via capturePage() (with fast fallback)
     const isFinalRound = rIdx === targetRounds.length - 1 && (singleplayer || roundNum === roundCount);
     if (isFinalRound) {
       const resultFrames = Math.round(fps * 3.5);
       let resultSimSteps = 0;
       let cachedImg = null;
+      let captureDisabled = false;
+      const baseFrame = document.createElement('canvas');
+      baseFrame.width = width;
+      baseFrame.height = height;
+      baseFrame.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0);
+
       const loadImg = (dataUrl) =>
         new Promise((resolve) => {
           const im = new Image();
@@ -373,17 +381,43 @@ window.__runReplayExport = async function ({
         native.app.renderer.clear();
         native.app.renderer.render(native.app.stage);
 
-        // Capture full composited Electron window (WebGL + HTML/CSS #results) every 3 frames
-        if (rf % 3 === 0 || !cachedImg) {
+        if (!captureDisabled && (rf % 3 === 0 || !cachedImg)) {
           const dataUrl = await bridge.capturePage();
           if (dataUrl) {
             const loaded = await loadImg(dataUrl);
             if (loaded) cachedImg = loaded;
+          } else if (rf === 0) {
+            captureDisabled = true;
           }
         }
 
         if (cachedImg) {
           ctx.drawImage(cachedImg, 0, 0, width, height);
+        } else {
+          // Fallback: keep live Pixi canvas + Winner overlay if hidden window capturePage() timed out
+          ctx.drawImage(baseFrame, 0, 0);
+          if (!singleplayer && scoreboard?.final) {
+            const scale = height / 1080;
+            const cx = width / 2;
+            const finalInfo = scoreboard.final;
+            const alpha = Math.min(1, rf / Math.max(1, Math.round(fps * 0.4)));
+            ctx.save();
+            ctx.fillStyle = `rgba(8, 10, 16, ${0.78 * alpha})`;
+            ctx.fillRect(0, 0, width, height);
+            ctx.globalAlpha = alpha;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText(scoreboard.title, cx, Math.round(220 * scale));
+            ctx.font = `900 ${Math.round(58 * scale)}px ${font}`;
+            ctx.fillStyle = finalInfo.winnerSide === 1 ? '#60a5fa' : '#f87171';
+            ctx.fillText(`WINNER: ${finalInfo.winner}`, cx, Math.round(290 * scale));
+            ctx.font = `bold ${Math.round(44 * scale)}px ${font}`;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(`${finalInfo.s1}  -  ${finalInfo.s2}`, cx, Math.round(365 * scale));
+            ctx.restore();
+          }
         }
 
         const imgData = ctx.getImageData(0, 0, width, height);

@@ -172,11 +172,14 @@ const HIDE_REPLAY_UI_CSS = `
   #replaytools,
   #replaytools *,
   #replaytools_bar,
+  #data_replay,
+  #watch_header,
   #chat,
   #social_tray,
   #notifications,
   #sig_bar,
   #corner_links,
+  .patchnotes,
   .tooltip {
     display: none !important;
     visibility: hidden !important;
