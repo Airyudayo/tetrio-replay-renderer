@@ -726,18 +726,20 @@ window.__runReplayExport = async function ({
         }
 
         const tSec = rf / fps;
-        const slideProgress = easeOutCubic(tSec / 0.45);
-        const slideOffsetX = width * (1 - slideProgress);
+        const slideProgress = easeOutCubic(tSec / 0.42);
+        const slideOffsetX = (nativeResultImg ? width * 0.14 : width) * (1 - slideProgress);
         const bgAlpha = Math.min(1, tSec / 0.3);
 
         ctx.save();
-        // Subtle dark backdrop
-        ctx.fillStyle = `rgba(6, 12, 8, ${(0.68 * bgAlpha).toFixed(3)})`;
+        // Subtle backdrop so TETR.IO's live Pixi background stays visible like in the reference video
+        ctx.fillStyle = nativeResultImg
+          ? `rgba(0, 0, 0, ${(0.22 * bgAlpha).toFixed(3)})`
+          : `rgba(6, 12, 8, ${(0.68 * bgAlpha).toFixed(3)})`;
         ctx.fillRect(0, 0, width, height);
 
-        // Slide entire #results container from right to left
+        // Slide & fade #results in from right to left
         ctx.translate(slideOffsetX, 0);
-        ctx.globalAlpha = Math.min(1, tSec / 0.2);
+        ctx.globalAlpha = easeOutCubic(tSec / 0.35);
 
         const blockW = Math.round(width * 0.7);
         const blockX = Math.round(cx - blockW / 2);
