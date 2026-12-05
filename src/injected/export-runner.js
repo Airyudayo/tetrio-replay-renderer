@@ -578,6 +578,193 @@ window.__runReplayExport = async function ({
       roundRanges[roundRanges.length - 1].endFrame = encodedCount;
       roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
     }
+
+    // Render TETR.IO-style Result Screen at the end of the final round (singleplayer & multiplayer)
+    if (isFinalRound) {
+      try {
+        native.audio?.SePlay?.('showscore');
+      } catch {}
+
+      const resultFrames = Math.round(fps * 3.5);
+      const scale = height / 1080;
+      const cx = width / 2;
+      let resultSimSteps = 0;
+
+      // Read real engine-populated stats from #results DOM for singleplayer (.ttr)
+      const soloHeader = document.getElementById('result_header')?.textContent?.trim() || 'END RESULT';
+      const soloBigScore = document.getElementById('result_result')?.textContent?.trim() || '';
+      const soloStats = [...document.querySelectorAll('#results_stats_overview tr, #results_stats_full tr')]
+        .map((tr) => {
+          const cells = tr.querySelectorAll('th, td');
+          if (cells.length < 2) return null;
+          return {
+            label: (cells[0].textContent || '').trim().toUpperCase(),
+            value: (cells[1].textContent || '').trim(),
+          };
+        })
+        .filter((r) => r && r.label && r.value)
+        .slice(0, 8);
+
+      for (let rf = 0; rf < resultFrames; rf++) {
+        const targetStep = Math.round(((rf + 1) * 60) / fps);
+        while (resultSimSteps < targetStep) {
+          window.__timeline.step(1000 / 60);
+          resultSimSteps++;
+        }
+        for (let s = 0; s < 4; s++) await Promise.resolve();
+
+        if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
+          native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
+        }
+        native.app.renderer.clear();
+        native.app.renderer.render(native.app.stage);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+        if (window.__zenithPres) {
+          ctx.save();
+          ctx.filter = 'brightness(1.32)';
+        }
+        ctx.drawImage(native.app.view, 0, 0, native.app.view.width, native.app.view.height, 0, 0, width, height);
+        if (window.__zenithPres) ctx.restore();
+        if (native.foreground?.view && native.foreground.view.width > 0) {
+          native.foreground.renderer.clear();
+          native.foreground.renderer.render(native.foreground.stage);
+          ctx.drawImage(native.foreground.view, 0, 0, native.foreground.view.width, native.foreground.view.height, 0, 0, width, height);
+        }
+
+        const alpha = Math.min(1, rf / Math.max(1, Math.round(fps * 0.35)));
+        ctx.save();
+        ctx.fillStyle = `rgba(10, 12, 18, ${(0.84 * alpha).toFixed(3)})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.globalAlpha = alpha;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        if (!singleplayer && scoreboard?.final) {
+          const finalInfo = scoreboard.final;
+          ctx.font = `bold ${Math.round(22 * scale)}px ${font}`;
+          ctx.fillStyle = '#9ca3af';
+          ctx.fillText(scoreboard.title, cx, Math.round(150 * scale));
+
+          ctx.font = `900 ${Math.round(56 * scale)}px ${font}`;
+          ctx.fillStyle = finalInfo.winnerSide === 1 ? '#60a5fa' : '#f87171';
+          ctx.fillText(`WINNER: ${finalInfo.winner}`, cx, Math.round(215 * scale));
+
+          ctx.font = `bold ${Math.round(44 * scale)}px ${font}`;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(`${finalInfo.s1}  -  ${finalInfo.s2}`, cx, Math.round(290 * scale));
+
+          const cardW = Math.round(370 * scale);
+          const cardH = Math.round(320 * scale);
+          const cardY = Math.round(360 * scale);
+          const gap = Math.round(60 * scale);
+
+          const drawCard = (x, name, score, stats, isWinner, accent) => {
+            ctx.fillStyle = isWinner ? 'rgba(30, 41, 59, 0.94)' : 'rgba(17, 24, 39, 0.88)';
+            ctx.strokeStyle = isWinner ? '#fbbf24' : 'rgba(255,255,255,0.14)';
+            ctx.lineWidth = isWinner ? 3 * scale : 1.5 * scale;
+            ctx.beginPath();
+            ctx.roundRect(x, cardY, cardW, cardH, 14 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            if (isWinner) {
+              ctx.fillStyle = '#fbbf24';
+              ctx.font = `bold ${Math.round(15 * scale)}px ${font}`;
+              ctx.fillText('★ WINNER', x + cardW / 2, cardY + 28 * scale);
+            }
+            ctx.fillStyle = accent;
+            ctx.font = `bold ${Math.round(30 * scale)}px ${font}`;
+            ctx.fillText(name, x + cardW / 2, cardY + 72 * scale);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.round(48 * scale)}px ${font}`;
+            ctx.fillText(String(score), x + cardW / 2, cardY + 132 * scale);
+
+            const rows = [
+              ['APM', stats?.apm != null ? Number(stats.apm).toFixed(1) : '-'],
+              ['PPS', stats?.pps != null ? Number(stats.pps).toFixed(2) : '-'],
+              ['VS', stats?.vs != null ? Number(stats.vs).toFixed(1) : '-'],
+            ];
+            ctx.font = `${Math.round(19 * scale)}px ${font}`;
+            rows.forEach(([lbl, val], idx) => {
+              const ry = cardY + (200 + idx * 38) * scale;
+              ctx.textAlign = 'left';
+              ctx.fillStyle = '#9ca3af';
+              ctx.fillText(lbl, x + 44 * scale, ry);
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#f3f4f6';
+              ctx.fillText(val, x + cardW - 44 * scale, ry);
+            });
+            ctx.textAlign = 'center';
+          };
+
+          drawCard(cx - gap / 2 - cardW, scoreboard.p1Name, finalInfo.s1, finalInfo.p1Stats, finalInfo.winnerSide === 1, '#60a5fa');
+          drawCard(cx + gap / 2, scoreboard.p2Name, finalInfo.s2, finalInfo.p2Stats, finalInfo.winnerSide === 2, '#f87171');
+        } else {
+          // Singleplayer (.ttr: 40L / Blitz / QP2) Result Screen using TETR.IO's #results data
+          ctx.font = `bold ${Math.round(24 * scale)}px ${font}`;
+          ctx.fillStyle = '#9ca3af';
+          ctx.fillText(soloHeader.toUpperCase(), cx, Math.round(180 * scale));
+
+          if (soloBigScore) {
+            ctx.font = `900 ${Math.round(78 * scale)}px ${font}`;
+            ctx.shadowColor = 'rgba(255, 170, 0, 0.55)';
+            ctx.shadowBlur = 18 * scale;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(soloBigScore, cx, Math.round(265 * scale));
+            ctx.shadowBlur = 0;
+          }
+
+          if (soloStats.length > 0) {
+            const panelW = Math.round(760 * scale);
+            const rowH = Math.round(52 * scale);
+            const panelH = Math.round((soloStats.length * 52 + 44) * scale);
+            const panelX = cx - panelW / 2;
+            const panelY = Math.round(355 * scale);
+            ctx.fillStyle = 'rgba(17, 24, 39, 0.9)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.lineWidth = 1.5 * scale;
+            ctx.beginPath();
+            ctx.roundRect(panelX, panelY, panelW, panelH, 14 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = `${Math.round(22 * scale)}px ${font}`;
+            soloStats.forEach((st, idx) => {
+              const ry = panelY + (44 + idx * 52) * scale;
+              ctx.textAlign = 'left';
+              ctx.fillStyle = '#9ca3af';
+              ctx.fillText(st.label, panelX + 36 * scale, ry);
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#ffffff';
+              ctx.fillText(st.value, panelX + panelW - 36 * scale, ry);
+            });
+          }
+        }
+        ctx.restore();
+
+        const imgData = ctx.getImageData(0, 0, width, height);
+        await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
+        encodedCount++;
+
+        if (rf % Math.max(10, Math.round(fps / 4)) === 0) {
+          previewCtx.drawImage(canvas, 0, 0, 320, 180);
+          bridge.sendProgress({
+            stage: `Rendering Result Screen (${((rf + 1) / fps).toFixed(1)}s)`,
+            progress: 0.91,
+            renderedSeconds: encodedCount / fps,
+            frame: encodedCount,
+            round: roundNum,
+            totalRounds: roundCount,
+            previewDataUrl: previewCanvas.toDataURL('image/jpeg', 0.65),
+          });
+          await window.__timeline.yield();
+        }
+      }
+      roundRanges[roundRanges.length - 1].endFrame = encodedCount;
+      roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
+    }
   }
 
   // 5. Render offline audio (BGM + SFX) aligned per round
