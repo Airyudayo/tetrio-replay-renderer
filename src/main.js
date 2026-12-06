@@ -31,6 +31,7 @@ function parseCliArgs(argv) {
     bgOpacity: 100,
     boardOpacity: 85,
     countdown: true,
+    profile: true,
     header: false,
     scoreboard: true,
     splitRounds: false,
@@ -51,6 +52,8 @@ function parseCliArgs(argv) {
     else if (a === '--board-opacity') opts.boardOpacity = Number(rest[++i]);
     else if (a === '--no-countdown') opts.countdown = false;
     else if (a === '--countdown') opts.countdown = true;
+    else if (a === '--no-profile') opts.profile = false;
+    else if (a === '--profile') opts.profile = true;
     else if (a === '--no-scoreboard') opts.scoreboard = false;
     else if (a === '--scoreboard') opts.scoreboard = true;
     else if (a === '--header') opts.header = true;
@@ -85,6 +88,7 @@ Options:
   --bg-opacity <0..100>   Background opacity percentage (default: 100)
   --board-opacity <0..100> Board opacity percentage (default: 85)
   --no-countdown      Skip 3-2-1 countdown (still shows GO!)
+  --no-profile        Skip fetching & showing player profile cards
   --no-scoreboard     Hide match scoreboard overlay
   --header            Draw minimal match info header bar
   --split-rounds      Also export individual round clips
@@ -121,6 +125,7 @@ Options:
     bgOpacity: opts.bgOpacity,
     boardOpacity: opts.boardOpacity,
     countdown: opts.countdown,
+    showProfile: opts.profile,
     showHeader: opts.header,
     showScoreboard: opts.scoreboard,
     splitRounds: opts.splitRounds,

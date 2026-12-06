@@ -17,6 +17,7 @@ window.__runReplayExport = async function ({
   bgmVolume = 1,
   sfxVolume = 1,
   countdown = true,
+  showProfile = true,
 }) {
   window.__enableReplayCountdown = Boolean(countdown);
   const bridge = window.__rendererBridge;
@@ -70,7 +71,7 @@ window.__runReplayExport = async function ({
   // Capture TETR.IO's native .tetra_modal profile cards BEFORE freezing timers
   const loadedProfiles = [];
   const targetPlayers = (Array.isArray(players) ? players : []).slice(0, singleplayer ? 1 : 2);
-  if (typeof native.openProfile === 'function' && targetPlayers.length > 0) {
+  if (showProfile && typeof native.openProfile === 'function' && targetPlayers.length > 0) {
     bridge.sendProgress({ stage: 'Fetching player profiles...', progress: 0.025 });
     const prevJsonFlag = window.X_USE_JSON_API_USE_ON_BOT_ACCOUNT_ONLY;
     window.X_USE_JSON_API_USE_ON_BOT_ACCOUNT_ONLY = true;

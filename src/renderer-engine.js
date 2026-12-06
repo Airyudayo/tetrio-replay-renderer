@@ -49,6 +49,7 @@ async function renderReplay({
   sfxVolume = 1,
   engineSettings = null,
   countdown = true,
+  showProfile = true,
   showHeader = false,
   showScoreboard = true,
   splitRounds = false,
@@ -56,6 +57,9 @@ async function renderReplay({
   onProgress = () => { },
 }) {
   const parsed = await readReplay(replayPath);
+  const modeLower = String(parsed.mode || '').toLowerCase();
+  const countdownAllowed = !parsed.singleplayer || modeLower === '40l' || modeLower === 'blitz';
+  const effectiveCountdown = countdownAllowed ? Boolean(countdown) : false;
   const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
   const selectedRounds = parseRoundSelection(roundsSpec, parsed.roundCount);
 
@@ -337,7 +341,8 @@ async function renderReplay({
         bgOpacity: Number(bgOpacity),
         bgmVolume: Number(bgmVolume),
         sfxVolume: Number(sfxVolume),
-        countdown: Boolean(countdown),
+        countdown: effectiveCountdown,
+        showProfile: Boolean(showProfile),
       })})`
     );
     if (aborted) throw new Error('Render stopped by user.');

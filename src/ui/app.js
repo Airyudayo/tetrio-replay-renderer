@@ -77,6 +77,7 @@ const roundsAllBtn = document.getElementById('roundsAllBtn');
 const roundsNoneBtn = document.getElementById('roundsNoneBtn');
 const roundsChecklist = document.getElementById('roundsChecklist');
 const countdownCheck = document.getElementById('countdownCheck');
+const profileCheck = document.getElementById('profileCheck');
 const scoreboardCheck = document.getElementById('scoreboardCheck');
 const headerCheck = document.getElementById('headerCheck');
 const splitRoundsCheck = document.getElementById('splitRoundsCheck');
@@ -371,6 +372,15 @@ async function loadReplayFile(filePath) {
       outputInput.value = info.path.replace(/\.(ttrm?|json)$/i, '') + '.mp4';
     }
     populateRoundsChecklist(info.roundCount || 1, Boolean(info.singleplayer));
+    const modeLower = String(info.mode || '').toLowerCase();
+    const countdownAllowed = !info.singleplayer || modeLower === '40l' || modeLower === 'blitz';
+    if (!countdownAllowed) {
+      countdownCheck.checked = false;
+      countdownCheck.disabled = true;
+    } else {
+      if (countdownCheck.disabled) countdownCheck.checked = true;
+      countdownCheck.disabled = false;
+    }
     statusText.textContent = 'Replay loaded and ready to render.';
     updateButtons();
   } catch (err) {
@@ -496,6 +506,7 @@ renderBtn.addEventListener('click', async () => {
       sfxVolume: Number(sfxVolumeRange.value) / 100,
       engineSettings,
       countdown: countdownCheck.checked,
+      showProfile: profileCheck.checked,
       showScoreboard: scoreboardCheck.checked,
       showHeader: headerCheck.checked,
       splitRounds: splitRoundsCheck.checked,
