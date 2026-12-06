@@ -266,7 +266,7 @@ async function renderReplay({
           const ml = document.getElementById('multilog');
           const ft = document.getElementById('footer');
           const footerH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
-          if (!resEl && el && mlView) {
+          if (!resEl && el && mlView && !(Number(payload.roundCount) > 7)) {
             const avail = Math.max(200, ${height} - footerH - 8);
             const curMlZoom = parseFloat(getComputedStyle(el).zoom) || 1;
             const zoomedH = el.scrollHeight * curMlZoom;

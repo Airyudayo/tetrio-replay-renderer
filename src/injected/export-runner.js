@@ -919,7 +919,7 @@ window.__runReplayExport = async function ({
             })
             : Promise.resolve(null);
 
-        const captured = await captureRes(resEl);
+        const captured = await captureRes(resEl, { roundCount });
         const dataUrl = typeof captured === 'string' ? captured : captured?.dataUrl;
         resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
         resultFooterH = typeof captured === 'object' && captured ? Number(captured.footerH) || 0 : 0;
