@@ -823,8 +823,9 @@ window.__runReplayExport = async function ({
       }
 
       const isZenithTabs = Boolean(isZenith && nativeResultImg && fullResultImg);
+      const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
       const maxScrollY = isZenithTabs
-        ? Math.max(0, fullResultImg.height - height)
+        ? Math.max(0, fullResultImg.height - height + fH)
         : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
       const overviewDur = 2.0;
       const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
@@ -970,7 +971,6 @@ window.__runReplayExport = async function ({
           const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - scrollStartSec) / scrollDur)) : 1;
           const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
           const scrollY = Math.round(maxScrollY * easeScroll);
-          const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
           if (fH > 0 && maxScrollY > 0) {
             const viewH = height - fH;
             ctx.drawImage(fullResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
@@ -980,14 +980,14 @@ window.__runReplayExport = async function ({
           }
         } else if (nativeResultImg) {
           let scrollY = 0;
-          if (maxScrollY > 0 && tSec > 0.85) {
+          if (!isZenithTabs && maxScrollY > 0 && tSec > 0.85) {
             const scrollDur = Math.max(1.0, resultDurationSec - 1.55);
             const sp = Math.max(0, Math.min(1, (tSec - 0.85) / scrollDur));
             const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
             scrollY = Math.round(maxScrollY * easeScroll);
           }
           const footerH = resultFooterH > 0 && resultFooterH < height ? resultFooterH : 0;
-          if (resultRoundsTop > 0 && resultRoundsTop < height - footerH) {
+          if (!isZenithTabs && resultRoundsTop > 0 && resultRoundsTop < height - footerH) {
             // Keep player score header fixed at top & #footer fixed at bottom, scroll only #multilog rounds
             ctx.drawImage(nativeResultImg, 0, 0, width, resultRoundsTop, 0, 0, width, resultRoundsTop);
             const viewH = height - resultRoundsTop - footerH;
@@ -995,7 +995,7 @@ window.__runReplayExport = async function ({
             if (footerH > 0) {
               ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
             }
-          } else if (footerH > 0 && maxScrollY > 0) {
+          } else if (!isZenithTabs && footerH > 0 && maxScrollY > 0) {
             const viewH = height - footerH;
             ctx.drawImage(nativeResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
             ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
