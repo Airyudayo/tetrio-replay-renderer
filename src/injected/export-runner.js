@@ -827,10 +827,11 @@ window.__runReplayExport = async function ({
         ? Math.max(0, fullResultImg.height - height)
         : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
       const overviewDur = 2.0;
-      const scrollDur = isZenithTabs ? Math.max(2.5, Math.min(8.0, maxScrollY / 110)) : 0;
+      const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
+      const scrollDur = isZenithTabs ? Math.max(2.0, Math.min(6.0, maxScrollY / 165)) : 0;
       const holdEndDur = isZenithTabs ? 1.0 : 0;
       const resultDurationSec = isZenithTabs
-        ? overviewDur + scrollDur + holdEndDur
+        ? overviewDur + fullPreScrollDur + scrollDur + holdEndDur
         : (maxScrollY > 0 ? Math.min(9.0, 5.0 + maxScrollY / 260) : 5.0);
       const fadeOutDur = 0.5;
       const resultFrames = Math.round(fps * (resultDurationSec + fadeOutDur));
@@ -965,7 +966,8 @@ window.__runReplayExport = async function ({
         const blockX = Math.round(cx - blockW / 2);
 
         if (isZenithTabs && tSec >= overviewDur) {
-          const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - overviewDur) / scrollDur)) : 1;
+          const scrollStartSec = overviewDur + fullPreScrollDur;
+          const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - scrollStartSec) / scrollDur)) : 1;
           const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
           const scrollY = Math.round(maxScrollY * easeScroll);
           const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
