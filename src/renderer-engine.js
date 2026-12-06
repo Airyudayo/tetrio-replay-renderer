@@ -190,7 +190,7 @@ async function renderReplay({
       `
         : `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results { position: fixed !important; ${payload.isFullStats ? 'top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important;' : 'inset: 0 !important; overflow: hidden !important; justify-content: safe center !important;'} margin: 0 auto !important; padding: ${isZenith ? '1.2vh 0 44px 0' : '2.5vh 0 44px 0'} !important; display: flex !important; flex-direction: column !important; align-items: center !important; zoom: ${isZenith ? '0.66' : '0.84'} !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; ${payload.isFullStats ? 'top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; height: auto !important; max-height: none !important; overflow: visible !important;' : 'inset: 0 !important; overflow: hidden !important; justify-content: safe center !important;'} margin: 0 auto !important; padding: ${payload.isFullStats ? '1.2vh 0 64px 0' : (isZenith ? '1.2vh 0 44px 0' : '2.5vh 0 44px 0')} !important; display: flex !important; flex-direction: column !important; align-items: center !important; zoom: ${isZenith ? '0.66' : '0.84'} !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #results > .scroller_block { margin-left: auto !important; margin-right: auto !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 44px !important; margin: 0 auto !important; }
@@ -254,8 +254,9 @@ async function renderReplay({
           const roundsTop = playersEl
             ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
             : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
+          const fullZoom = resEl ? (parseFloat(getComputedStyle(resEl).zoom) || 0.66) : 0.66;
           const fullH = ${payload.isFullStats ? 'true' : 'false'} && resEl
-            ? Math.ceil(resEl.getBoundingClientRect().height) + 44
+            ? Math.ceil(Math.max(resEl.getBoundingClientRect().height, resEl.scrollHeight * fullZoom)) + 64
             : (${isZenith ? 'true' : 'false'} ? ${height} : (el ? Math.ceil(el.scrollHeight) : ${height}));
           return {
             fullH,

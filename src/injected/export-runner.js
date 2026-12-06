@@ -825,7 +825,7 @@ window.__runReplayExport = async function ({
       const isZenithTabs = Boolean(isZenith && nativeResultImg && fullResultImg);
       const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
       const maxScrollY = isZenithTabs
-        ? Math.max(0, fullResultImg.height - height + fH)
+        ? Math.max(0, fullResultImg.height - height)
         : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
       const overviewDur = 2.0;
       const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
