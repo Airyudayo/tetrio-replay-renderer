@@ -96,20 +96,21 @@ window.__runReplayExport = async function ({
   const dataReplayEl = document.getElementById('data_replay');
   const font = dataReplayEl ? getComputedStyle(dataReplayEl).fontFamily : 'sans-serif';
 
-  // Preload fetched player avatars for the opening 2.8s profile card overlay
+  // Preload fetched TETR.IO profile cards for the opening 2.8s overlay
   const loadedProfiles = await Promise.all(
     (Array.isArray(playerProfiles) ? playerProfiles : []).map(async (p) => {
       if (!p) return null;
-      let avatarImg = null;
-      if (p.avatarDataUrl) {
-        avatarImg = await new Promise((resolve) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => resolve(null);
-          im.src = p.avatarDataUrl;
-        });
-      }
-      return { ...p, avatarImg };
+      const loadImg = (src) =>
+        src
+          ? new Promise((resolve) => {
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = () => resolve(null);
+              im.src = src;
+            })
+          : Promise.resolve(null);
+      const [cardImg, avatarImg] = await Promise.all([loadImg(p.cardDataUrl), loadImg(p.avatarDataUrl)]);
+      return { ...p, cardImg, avatarImg };
     })
   );
 
@@ -368,80 +369,31 @@ window.__runReplayExport = async function ({
         }
 
         const scale = height / 1080;
-        const cardW = Math.round(390 * scale);
-        const cardH = Math.round(108 * scale);
-        const marginX = Math.round(28 * scale);
-        const cardY = Math.round(height - cardH - 28 * scale);
+        const isTwo = !singleplayer && loadedProfiles[1];
+        const drawW = Math.round((isTwo ? 680 : 860) * scale);
+        const drawH = Math.round((isTwo ? 308 : 390) * scale);
+        const marginX = Math.round(32 * scale);
+        const cardY = Math.round(height - drawH - 28 * scale);
 
         const drawProfileCard = (prof, side) => {
-          if (!prof) return;
+          if (!prof || !prof.cardImg) return;
           const isRight = side === 1;
-          const baseX = isRight ? width - marginX - cardW : marginX;
-          const offsetX = (isRight ? 1 : -1) * Math.round(60 * scale * slideFrac);
-          const x = baseX + offsetX;
+          const baseX = isTwo
+            ? (isRight ? width - marginX - drawW : marginX)
+            : Math.round((width - drawW) / 2);
+          const offsetX = isTwo
+            ? (isRight ? 1 : -1) * Math.round(70 * scale * slideFrac)
+            : 0;
+          const offsetY = isTwo ? 0 : Math.round(50 * scale * slideFrac);
 
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.fillStyle = 'rgba(12, 16, 24, 0.9)';
-          ctx.strokeStyle = prof.rankColor || 'rgba(255, 255, 255, 0.25)';
-          ctx.lineWidth = Math.max(1, 2 * scale);
-          ctx.beginPath();
-          ctx.roundRect(x, cardY, cardW, cardH, 10 * scale);
-          ctx.fill();
-          ctx.stroke();
-
-          const avSize = Math.round(76 * scale);
-          const avX = x + Math.round(16 * scale);
-          const avY = cardY + Math.round((cardH - avSize) / 2);
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(avX, avY, avSize, avSize, 8 * scale);
-          ctx.clip();
-          if (prof.avatarImg) {
-            ctx.drawImage(prof.avatarImg, avX, avY, avSize, avSize);
-          } else {
-            ctx.fillStyle = '#1f2937';
-            ctx.fillRect(avX, avY, avSize, avSize);
-            ctx.fillStyle = '#e5e7eb';
-            ctx.font = `900 ${Math.round(32 * scale)}px ${font}`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(prof.username[0] || '?', avX + avSize / 2, avY + avSize / 2);
-          }
-          ctx.restore();
-
-          const textX = avX + avSize + Math.round(16 * scale);
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-
-          const titleText = prof.country ? `${prof.username} · ${prof.country}` : prof.username;
-          ctx.font = `900 ${Math.round(22 * scale)}px ${font}`;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(titleText, textX, cardY + Math.round(30 * scale));
-
-          const rankLine = prof.rank
-            ? `${prof.rank}${prof.tr ? `  ·  ${prof.tr.toLocaleString('en-US')} TR` : ''}`
-            : prof.xpLevel
-              ? `LEVEL ${prof.xpLevel}`
-              : 'TETR.IO PLAYER';
-          ctx.font = `700 ${Math.round(16 * scale)}px ${font}`;
-          ctx.fillStyle = prof.rankColor || '#9ca3af';
-          ctx.fillText(rankLine, textX, cardY + Math.round(58 * scale));
-
-          if (prof.apm != null && prof.pps != null && prof.vs != null) {
-            ctx.font = `600 ${Math.round(14 * scale)}px ${font}`;
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillText(
-              `${prof.apm.toFixed(1)} APM  ·  ${prof.pps.toFixed(2)} PPS  ·  ${prof.vs.toFixed(1)} VS`,
-              textX,
-              cardY + Math.round(84 * scale)
-            );
-          }
+          ctx.drawImage(prof.cardImg, baseX + offsetX, cardY + offsetY, drawW, drawH);
           ctx.restore();
         };
 
         drawProfileCard(loadedProfiles[0], 0);
-        if (!singleplayer && loadedProfiles[1]) {
+        if (isTwo) {
           drawProfileCard(loadedProfiles[1], 1);
         }
       }
