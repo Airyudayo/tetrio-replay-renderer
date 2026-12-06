@@ -829,11 +829,11 @@ window.__runReplayExport = async function ({
         : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
       const overviewDur = 2.0;
       const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
-      const scrollDur = isZenithTabs ? Math.max(2.0, Math.min(6.0, maxScrollY / 165)) : 0;
-      const holdEndDur = isZenithTabs ? 1.0 : 0;
+      const scrollDur = isZenithTabs ? Math.max(3.5, Math.min(8.5, maxScrollY / 95)) : 0;
+      const holdEndDur = isZenithTabs ? 1.25 : 0;
       const resultDurationSec = isZenithTabs
         ? overviewDur + fullPreScrollDur + scrollDur + holdEndDur
-        : (maxScrollY > 0 ? Math.min(9.0, 5.0 + maxScrollY / 260) : 5.0);
+        : (maxScrollY > 0 ? Math.min(11.0, 6.5 + maxScrollY / 160) : 6.5);
       const fadeOutDur = 0.5;
       const resultFrames = Math.round(fps * (resultDurationSec + fadeOutDur));
       let bgmFadedOut = false;
