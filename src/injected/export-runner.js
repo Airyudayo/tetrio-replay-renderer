@@ -569,9 +569,17 @@ window.__runReplayExport = async function ({
 
     // Play TETR.IO's built-in victory SFX + render TETR.IO's exact #victory CSS @keyframes animation
     const isFinalRound = rIdx === targetRounds.length - 1 && (singleplayer || roundNum === roundCount);
+    let deferredResultBgm = null;
     if (isFinalRound && !singleplayer && scoreboard?.final) {
       const finalInfo = scoreboard.final;
+      const origBgmPlaySmoothly = native.audio?.BgmPlaySmoothly;
+      if (native.audio && typeof origBgmPlaySmoothly === 'function') {
+        native.audio.BgmPlaySmoothly = (track) => {
+          deferredResultBgm = track;
+        };
+      }
       try {
+        native.audio?.BgmFadeOut?.(0.5);
         native.audio?.SePlay?.('victory');
       } catch { }
 
@@ -793,6 +801,9 @@ window.__runReplayExport = async function ({
       }
       roundRanges[roundRanges.length - 1].endFrame = encodedCount;
       roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
+      if (native.audio && typeof origBgmPlaySmoothly === 'function') {
+        native.audio.BgmPlaySmoothly = origBgmPlaySmoothly;
+      }
     }
 
     // Render TETR.IO #results screen (populated by engine DOM) with right-to-left slide animation
@@ -805,6 +816,9 @@ window.__runReplayExport = async function ({
       }
       try {
         native.audio?.SePlay?.('showscore');
+        if (deferredResultBgm) {
+          native.audio?.BgmPlaySmoothly?.(deferredResultBgm);
+        }
       } catch {}
 
       let nativeResultImg = null;
