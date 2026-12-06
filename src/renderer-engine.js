@@ -8,6 +8,86 @@ const { installOfflineClientProtocol, hasPreparedClient, prepareClient } = requi
 const { HIDE_REPLAY_UI_CSS } = require('./client-patcher');
 const { readReplay, readAppearanceFile, parseRoundSelection } = require('./replay');
 
+const RANK_COLORS = {
+  'x+': '#a855f7',
+  x: '#c084fc',
+  u: '#fb923c',
+  ss: '#facc15',
+  's+': '#fde047',
+  s: '#eab308',
+  's-': '#ca8a04',
+  'a+': '#4ade80',
+  a: '#22c55e',
+  'a-': '#16a34a',
+  'b+': '#60a5fa',
+  b: '#3b82f6',
+  'b-': '#2563eb',
+  'c+': '#c084fc',
+  c: '#a855f7',
+  'c-': '#9333ea',
+  'd+': '#9ca3af',
+  d: '#6b7280',
+};
+
+async function fetchPlayerProfiles(players) {
+  if (!Array.isArray(players) || players.length === 0) return [];
+  const headers = { 'User-Agent': 'tetrio-replay-renderer/0.2.0' };
+  const results = await Promise.all(
+    players.slice(0, 2).map(async (rawName) => {
+      const name = String(rawName || '').trim();
+      if (!name || name.toLowerCase() === 'player' || name.toLowerCase() === 'offline-replay') {
+        return null;
+      }
+      const slug = encodeURIComponent(name.toLowerCase());
+      try {
+        const [uRes, lRes] = await Promise.all([
+          fetch(`https://ch.tetr.io/api/users/${slug}`, { headers, signal: AbortSignal.timeout(3500) }),
+          fetch(`https://ch.tetr.io/api/users/${slug}/summaries/league`, { headers, signal: AbortSignal.timeout(3500) }),
+        ]);
+        if (!uRes.ok) return null;
+        const uJson = await uRes.json();
+        if (!uJson?.success || !uJson.data) return null;
+        const u = uJson.data;
+        let league = null;
+        if (lRes.ok) {
+          const lJson = await lRes.json().catch(() => null);
+          if (lJson?.success && lJson.data) league = lJson.data;
+        }
+        let avatarDataUrl = null;
+        if (u._id && u.avatar_revision) {
+          try {
+            const avRes = await fetch(`https://tetr.io/user-content/avatars/${u._id}.jpg?rv=${u.avatar_revision}`, {
+              headers,
+              signal: AbortSignal.timeout(3000),
+            });
+            if (avRes.ok) {
+              const buf = Buffer.from(await avRes.arrayBuffer());
+              const mime = avRes.headers.get('content-type') || 'image/jpeg';
+              avatarDataUrl = `data:${mime};base64,${buf.toString('base64')}`;
+            }
+          } catch {}
+        }
+        const rank = league?.rank && league.rank !== 'z' ? String(league.rank).toLowerCase() : null;
+        return {
+          username: String(u.username || name).toUpperCase(),
+          country: u.country ? String(u.country).toUpperCase() : null,
+          rank: rank ? rank.toUpperCase() : null,
+          rankColor: rank ? (RANK_COLORS[rank] || '#9ca3af') : '#9ca3af',
+          tr: typeof league?.tr === 'number' && league.tr > 0 ? Math.round(league.tr) : null,
+          apm: typeof league?.apm === 'number' ? league.apm : null,
+          pps: typeof league?.pps === 'number' ? league.pps : null,
+          vs: typeof league?.vs === 'number' ? league.vs : null,
+          xpLevel: typeof u.xp === 'number' && u.xp > 0 ? Math.floor(Math.pow(u.xp / 500, 0.4) + 1) : null,
+          avatarDataUrl,
+        };
+      } catch {
+        return null;
+      }
+    })
+  );
+  return results;
+}
+
 function getFfmpegPath() {
   const binName = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
   if (process.resourcesPath) {
@@ -58,6 +138,8 @@ async function renderReplay({
   const parsed = await readReplay(replayPath);
   const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
   const selectedRounds = parseRoundSelection(roundsSpec, parsed.roundCount);
+  onProgress({ stage: 'Fetching player profiles...', progress: 0.01 });
+  const playerProfiles = await fetchPlayerProfiles(parsed.players);
 
   if (!(await hasPreparedClient(cacheDir))) {
     onProgress({ stage: 'First-time setup: downloading TETR.IO client...', progress: 0.02 });
@@ -296,6 +378,7 @@ async function renderReplay({
         showHeader,
         showScoreboard: Boolean(showScoreboard),
         scoreboard: parsed.scoreboard,
+        playerProfiles,
         roundCount: parsed.roundCount,
         bgOpacity: Number(bgOpacity),
         bgmVolume: Number(bgmVolume),

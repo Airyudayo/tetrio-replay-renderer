@@ -67,29 +67,8 @@ const metaMode = document.getElementById('metaMode');
 const metaDuration = document.getElementById('metaDuration');
 const outputInput = document.getElementById('outputInput');
 const pickOutputBtn = document.getElementById('pickOutputBtn');
-const resInput = document.getElementById('resInput');
-const fpsInput = document.getElementById('fpsInput');
-
-function parseResolutionInput(raw) {
-  const parts = String(raw || '')
-    .trim()
-    .split(/[x×*,\s]+/i)
-    .map((n) => Number(n));
-  if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
-  let w = Math.round(parts[0]);
-  let h = Math.round(parts[1]);
-  if (w < 64 || h < 64) return null;
-  // yuv420p requires even dimensions
-  w -= w % 2;
-  h -= h % 2;
-  return [w, h];
-}
-
-function parseFpsInput(raw) {
-  const num = Number(String(raw || '').replace(/[^\d.]/g, ''));
-  if (!Number.isFinite(num) || num < 1) return null;
-  return Math.min(240, Math.round(num));
-}
+const resSelect = document.getElementById('resSelect');
+const fpsSelect = document.getElementById('fpsSelect');
 const roundsDropdown = document.getElementById('roundsDropdown');
 const roundsDropdownBtn = document.getElementById('roundsDropdownBtn');
 const roundsSummary = document.getElementById('roundsSummary');
@@ -168,8 +147,6 @@ const rangeBindings = [
 
 const ENGINE_STORAGE_KEY = 'engineConfig';
 const engineValueControls = [
-  ['res', resInput],
-  ['fps', fpsInput],
   ['graphics', graphicsSelect],
   ['bgOpacity', bgOpacityRange],
   ['boardOpacity', boardOpacityRange],
@@ -226,11 +203,6 @@ for (const [input, label] of rangeBindings) {
     saveEngineConfig();
   });
 }
-
-  resInput.addEventListener('change', saveEngineConfig);
-  fpsInput.addEventListener('change', saveEngineConfig);
-  resInput.addEventListener('input', updateButtons);
-  fpsInput.addEventListener('input', updateButtons);
 
 for (const [, el] of [
   ['graphics', graphicsSelect],
@@ -367,9 +339,7 @@ function updateButtons() {
     isSingleplayerReplay ||
     totalReplayRounds === 0 ||
     roundsChecklist.querySelectorAll('input[type="checkbox"]:checked').length > 0;
-  const validRes = Boolean(parseResolutionInput(resInput.value));
-  const validFps = Boolean(parseFpsInput(fpsInput.value));
-  renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim() || !anyRoundSelected || !validRes || !validFps;
+  renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim() || !anyRoundSelected;
   setupBtn.disabled = busy;
   stopBtn.classList.toggle('hidden', !busy);
   stopBtn.disabled = !busy;
@@ -492,15 +462,7 @@ renderBtn.addEventListener('click', async () => {
   encoderBadge.textContent = 'RENDERING';
   encoderBadge.classList.add('live');
 
-  const parsedRes = parseResolutionInput(resInput.value);
-  const parsedFps = parseFpsInput(fpsInput.value);
-  if (!parsedRes || !parsedFps) {
-    statusText.textContent = 'Invalid resolution (e.g. 1920x1080) or FPS (1-240).';
-    return;
-  }
-  const [width, height] = parsedRes;
-  const fpsVal = parsedFps;
-  saveEngineConfig();
+  const [width, height] = resSelect.value.split('x').map(Number);
   const engineSettings = {
     gridopacity: Number(gridOpacityRange.value) / 100,
     shadowopacity: Number(shadowOpacityRange.value) / 100,
@@ -524,7 +486,7 @@ renderBtn.addEventListener('click', async () => {
       outputPath: outputInput.value.trim(),
       width,
       height,
-      fps: fpsVal,
+      fps: Number(fpsSelect.value),
       roundsSpec: getSelectedRoundsSpec(),
       appearancePath: appearanceInput.value.trim(),
       graphicsPreset: graphicsSelect.value,
