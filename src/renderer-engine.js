@@ -239,12 +239,14 @@ async function renderReplay({
       const layoutInfo = await offWin.webContents
         .executeJavaScript(`(() => {
           const resEl = document.getElementById('results');
-          if (${isZenith && !payload.isFullStats ? 'true' : 'false'} && resEl) {
+          if (${Number(payload.forcedZoom) > 0 ? 'true' : 'false'} && resEl) {
+            resEl.style.setProperty('zoom', '${Number(payload.forcedZoom) || 0.66}', 'important');
+          } else if (${isZenith && !payload.isFullStats ? 'true' : 'false'} && resEl) {
             const avail = ${height} - 44;
             const curZoom = parseFloat(getComputedStyle(resEl).zoom) || 0.66;
-            const contentH = resEl.scrollHeight;
-            if (contentH > avail && contentH > 0) {
-              const nextZoom = Math.max(0.42, Math.min(0.75, curZoom * (avail / (contentH + 16))));
+            const zoomedH = resEl.scrollHeight * curZoom;
+            if (zoomedH > avail && zoomedH > 0) {
+              const nextZoom = Math.max(0.42, Math.min(0.75, curZoom * (avail / (zoomedH + 16))));
               resEl.style.setProperty('zoom', String(nextZoom), 'important');
             }
           }
@@ -264,9 +266,10 @@ async function renderReplay({
             fullH,
             roundsTop,
             footerH,
+            usedZoom: fullZoom,
           };
         })()`)
-        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0 }));
+        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0, usedZoom: 0.66 }));
       const maxCap = payload.isFullStats ? height * 6 : height * 4;
       const targetH = Math.max(height, Math.min(maxCap, Number(layoutInfo.fullH) || height));
       if (targetH > height) {
@@ -283,6 +286,7 @@ async function renderReplay({
         dataUrl: latestImage.toDataURL(),
         roundsTop: Number(layoutInfo.roundsTop) || 0,
         footerH: Number(layoutInfo.footerH) || 0,
+        usedZoom: Number(layoutInfo.usedZoom) || 0.66,
       };
     } catch {
       return null;
