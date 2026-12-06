@@ -808,6 +808,7 @@ window.__runReplayExport = async function ({
         resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
         resultFooterH = typeof captured === 'object' && captured ? Number(captured.footerH) || 0 : 0;
         const usedZoom = typeof captured === 'object' && captured ? Number(captured.usedZoom) || undefined : undefined;
+        const topOffset = typeof captured === 'object' && captured ? Number(captured.topOffset) || 0 : 0;
         nativeResultImg = await loadImg(dataUrl);
 
         if (isZenith) {
@@ -821,7 +822,7 @@ window.__runReplayExport = async function ({
           fullTbl?.classList.remove('hidden');
           ovTbl?.classList.add('hidden');
           for (let s = 0; s < 4; s++) await Promise.resolve();
-          const capturedFull = await captureRes(resEl, { isFullStats: true, forcedZoom: usedZoom });
+          const capturedFull = await captureRes(resEl, { isFullStats: true, forcedZoom: usedZoom, forcedTop: topOffset });
           const fullUrl = typeof capturedFull === 'string' ? capturedFull : capturedFull?.dataUrl;
           fullFooterH = typeof capturedFull === 'object' && capturedFull ? Number(capturedFull.footerH) || 0 : resultFooterH;
           fullResultImg = await loadImg(fullUrl);
