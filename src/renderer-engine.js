@@ -44,17 +44,17 @@ function buildEncoderArgs(encoderName, crf, vaapiDevice = '/dev/dri/renderD128')
     case 'h264_amf':
       return {
         inputArgs: [],
-        outputArgs: ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(crf), '-qp_p', String(crf), '-pix_fmt', 'yuv420p'],
+        outputArgs: ['-c:v', 'h264_amf', '-bf', '0', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(crf), '-qp_p', String(crf), '-pix_fmt', 'yuv420p'],
       };
     case 'h264_qsv':
       return {
         inputArgs: [],
-        outputArgs: ['-c:v', 'h264_qsv', '-preset', 'veryfast', '-global_quality', String(crf), '-pix_fmt', 'nv12'],
+        outputArgs: ['-c:v', 'h264_qsv', '-bf', '0', '-preset', 'veryfast', '-global_quality', String(crf), '-pix_fmt', 'nv12'],
       };
     case 'h264_vaapi':
       return {
         inputArgs: ['-vaapi_device', vaapiDevice],
-        outputArgs: ['-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-qp', String(crf)],
+        outputArgs: ['-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-bf', '0', '-qp', String(crf)],
       };
     case 'h264_videotoolbox':
       return {
@@ -100,7 +100,7 @@ function probeEncoder(ffmpegPath, encoderName, crf, vaapiDevice) {
       '-i',
       'pipe:0',
       '-frames:v',
-      '1',
+      '5',
       ...outputArgs,
       '-f',
       'null',
@@ -118,21 +118,25 @@ function probeEncoder(ffmpegPath, encoderName, crf, vaapiDevice) {
     const timer = setTimeout(() => {
       try {
         proc.kill('SIGKILL');
-      } catch {}
+      } catch { }
       finish(false);
     }, 2500);
     proc.on('error', () => finish(false));
     proc.on('close', (code) => finish(code === 0));
     try {
-      proc.stdin.on('error', () => {});
-      proc.stdin.end(Buffer.alloc(128 * 128 * 4));
+      proc.stdin.on('error', () => { });
+      const frameBuf = Buffer.alloc(128 * 128 * 4);
+      for (let i = 0; i < 5; i++) {
+        proc.stdin.write(frameBuf);
+      }
+      proc.stdin.end();
     } catch {
       finish(false);
     }
   });
 }
 
-async function resolveVideoEncoder(ffmpegPath, requested = 'auto', crf = 18, onProgress = () => {}) {
+async function resolveVideoEncoder(ffmpegPath, requested = 'auto', crf = 18, onProgress = () => { }) {
   const req = String(requested || 'auto').toLowerCase();
   if (req === 'libx264' || req === 'cpu') {
     return { name: 'libx264', fallback: false, ...buildEncoderArgs('libx264', crf) };
@@ -210,7 +214,7 @@ async function renderReplay({
 
   // Use output directory on disk instead of /tmp (which is tmpfs RAM on Linux)
   const workDir = await fsp.mkdtemp(path.join(outDir, '.tetrio-render-tmp-'));
-  const videoOnlyMp4 = path.join(workDir, 'video.mp4');
+  const videoOnlyMkv = path.join(workDir, 'video.mkv');
   const rawAudioPath = path.join(workDir, 'audio.f32le');
 
   let encoderMode = 'ffmpeg-pipe';
@@ -238,9 +242,7 @@ async function renderReplay({
       '-i',
       'pipe:0',
       ...resolvedEncoder.outputArgs,
-      '-movflags',
-      '+faststart',
-      videoOnlyMp4,
+      videoOnlyMkv,
     ],
     { stdio: ['pipe', 'pipe', 'pipe'] }
   );
@@ -546,7 +548,7 @@ async function renderReplay({
       await runFfmpeg([
         '-y',
         '-i',
-        videoOnlyMp4,
+        videoOnlyMkv,
         '-f',
         'f32le',
         '-ar',
@@ -567,7 +569,7 @@ async function renderReplay({
         absOutput,
       ]);
     } else {
-      await fsp.copyFile(videoOnlyMp4, absOutput);
+      await runFfmpeg(['-y', '-i', videoOnlyMkv, '-c:v', 'copy', '-movflags', '+faststart', absOutput]);
     }
 
     const roundFiles = [];
