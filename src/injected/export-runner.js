@@ -3,6 +3,7 @@
 window.__runReplayExport = async function ({
   replayJson,
   singleplayer,
+  isZenith = false,
   width,
   height,
   fps,
@@ -735,8 +736,10 @@ window.__runReplayExport = async function ({
       } catch {}
 
       let nativeResultImg = null;
+      let fullResultImg = null;
       let resultRoundsTop = 0;
       let resultFooterH = 0;
+      let fullFooterH = 0;
       const targetResultId = singleplayer ? 'results' : 'multilogview';
       // Step virtual clock ~0.7s so TETR.IO's on("end") timeout populates & opens #results / #multilogview
       for (let w = 0; w < 50; w++) {
@@ -750,8 +753,6 @@ window.__runReplayExport = async function ({
       }
       const resEl = document.getElementById(targetResultId);
       if (resEl) {
-        const clone = resEl.cloneNode(true);
-        clone.classList.remove('hidden', 'thidden');
         const footerEl = document.getElementById('footer');
         let footerHtml = '';
         if (footerEl) {
@@ -766,31 +767,71 @@ window.__runReplayExport = async function ({
           .filter((a) => a.name.startsWith('data-'))
           .map((a) => `${a.name}="${String(a.value).replace(/"/g, '&quot;')}"`)
           .join(' ');
-        const captured = await bridge.capturePage({
-          headHtml,
-          htmlClass: document.documentElement.className,
-          htmlStyle: document.documentElement.getAttribute('style') || '',
-          bodyClass: document.body.className,
-          bodyStyle: document.body.getAttribute('style') || '',
-          bodyDataAttrs,
-          resultsHtml: clone.outerHTML,
-          footerHtml,
-        });
+        const htmlClass = document.documentElement.className;
+        const htmlStyle = document.documentElement.getAttribute('style') || '';
+        const bodyClass = document.body.className;
+        const bodyStyle = document.body.getAttribute('style') || '';
+
+        const captureRes = async (elToCapture, extra = {}) => {
+          const clone = elToCapture.cloneNode(true);
+          clone.classList.remove('hidden', 'thidden');
+          return bridge.capturePage({
+            headHtml,
+            htmlClass,
+            htmlStyle,
+            bodyClass,
+            bodyStyle,
+            bodyDataAttrs,
+            resultsHtml: clone.outerHTML,
+            footerHtml,
+            ...extra,
+          });
+        };
+
+        const loadImg = (url) =>
+          url
+            ? new Promise((resolve) => {
+                const im = new Image();
+                im.onload = () => resolve(im);
+                im.onerror = () => resolve(null);
+                im.src = url;
+              })
+            : Promise.resolve(null);
+
+        const captured = await captureRes(resEl);
         const dataUrl = typeof captured === 'string' ? captured : captured?.dataUrl;
         resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
         resultFooterH = typeof captured === 'object' && captured ? Number(captured.footerH) || 0 : 0;
-        if (dataUrl) {
-          nativeResultImg = await new Promise((resolve) => {
-            const im = new Image();
-            im.onload = () => resolve(im);
-            im.onerror = () => resolve(null);
-            im.src = dataUrl;
-          });
+        nativeResultImg = await loadImg(dataUrl);
+
+        if (isZenith) {
+          const fullBtn = document.getElementById('results_stats_set_full');
+          const ovBtn = document.getElementById('results_stats_set_overview');
+          const fullTbl = document.getElementById('results_stats_full');
+          const ovTbl = document.getElementById('results_stats_overview');
+          if (fullBtn) fullBtn.click();
+          fullBtn?.classList.add('active');
+          ovBtn?.classList.remove('active');
+          fullTbl?.classList.remove('hidden');
+          ovTbl?.classList.add('hidden');
+          for (let s = 0; s < 4; s++) await Promise.resolve();
+          const capturedFull = await captureRes(resEl, { isFullStats: true });
+          const fullUrl = typeof capturedFull === 'string' ? capturedFull : capturedFull?.dataUrl;
+          fullFooterH = typeof capturedFull === 'object' && capturedFull ? Number(capturedFull.footerH) || 0 : resultFooterH;
+          fullResultImg = await loadImg(fullUrl);
         }
       }
 
-      const maxScrollY = nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0;
-      const resultDurationSec = maxScrollY > 0 ? Math.min(9.0, 5.0 + maxScrollY / 260) : 5.0;
+      const isZenithTabs = Boolean(isZenith && nativeResultImg && fullResultImg);
+      const maxScrollY = isZenithTabs
+        ? Math.max(0, fullResultImg.height - height)
+        : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
+      const overviewDur = 2.0;
+      const scrollDur = isZenithTabs ? Math.max(2.5, Math.min(8.0, maxScrollY / 110)) : 0;
+      const holdEndDur = isZenithTabs ? 1.0 : 0;
+      const resultDurationSec = isZenithTabs
+        ? overviewDur + scrollDur + holdEndDur
+        : (maxScrollY > 0 ? Math.min(9.0, 5.0 + maxScrollY / 260) : 5.0);
       const fadeOutDur = 0.5;
       const resultFrames = Math.round(fps * (resultDurationSec + fadeOutDur));
       let bgmFadedOut = false;
@@ -923,7 +964,19 @@ window.__runReplayExport = async function ({
         const blockW = Math.round(width * 0.7);
         const blockX = Math.round(cx - blockW / 2);
 
-        if (nativeResultImg) {
+        if (isZenithTabs && tSec >= overviewDur) {
+          const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - overviewDur) / scrollDur)) : 1;
+          const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
+          const scrollY = Math.round(maxScrollY * easeScroll);
+          const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
+          if (fH > 0 && maxScrollY > 0) {
+            const viewH = height - fH;
+            ctx.drawImage(fullResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
+            ctx.drawImage(fullResultImg, 0, fullResultImg.height - fH, width, fH, 0, height - fH, width, fH);
+          } else {
+            ctx.drawImage(fullResultImg, 0, scrollY, width, height, 0, 0, width, height);
+          }
+        } else if (nativeResultImg) {
           let scrollY = 0;
           if (maxScrollY > 0 && tSec > 0.85) {
             const scrollDur = Math.max(1.0, resultDurationSec - 1.55);
