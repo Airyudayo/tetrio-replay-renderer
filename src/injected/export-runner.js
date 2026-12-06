@@ -364,6 +364,17 @@ window.__runReplayExport = async function ({
       await Promise.allSettled([...window.__offlineBgmJobs]);
     }
 
+    // Wait for initial Zenith background textures to finish loading/decoding before capturing Frame 1
+    if (window.__zenithPres?._panelSoil?.root?._hasUnloadedTextures) {
+      const texDeadline = window.__timeline.wallNow() + 15000;
+      while (
+        window.__zenithPres?._panelSoil?.root?._hasUnloadedTextures &&
+        window.__timeline.wallNow() < texDeadline
+      ) {
+        await window.__timeline.yield();
+      }
+    }
+
     if (!pixiDetached) {
       native.app.ticker.remove(native.app.render, native.app);
       native.app.renderer.clearBeforeRender = true;

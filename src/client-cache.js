@@ -209,6 +209,20 @@ async function prepareClient({ cacheDir, replayPath = null, onProgress = () => {
     }
 
     onProgress({ stage: 'Finalizing local cache...', progress: 0.9, files: filesCount, bytes: bytesDownloaded });
+    // Preserve previously cached static media/background tiles (/res/panelsoil/, /res/bgm/, /res/sfx/)
+    try {
+      const prevManifest = JSON.parse(await fs.readFile(path.join(absCache, 'manifest.json'), 'utf8'));
+      for (const [k, entry] of Object.entries(prevManifest?.entries || {})) {
+        if (manifest.entries[k] || !entry?.hash) continue;
+        if (!/\/res\/(panelsoil|bgm|sfx)\//.test(k)) continue;
+        const srcObj = path.join(absCache, 'objects', entry.hash);
+        const dstObj = path.join(objectsDir, entry.hash);
+        try {
+          await fs.copyFile(srcObj, dstObj);
+          manifest.entries[k] = entry;
+        } catch {}
+      }
+    } catch {}
     await fs.writeFile(path.join(staging, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
     await validatePreparedClient(staging);
 
@@ -259,6 +273,41 @@ async function installOfflineClientProtocol(ses, cacheDir, { appearance = null, 
       bodyCache.set(entry.hash, buf);
     }
     return bodyCache.get(entry.hash);
+  }
+
+  // Serialize manifest.json writes and limit concurrent live fetches to avoid rate-limits/races
+  let manifestWriteChain = Promise.resolve();
+  let manifestWriteScheduled = false;
+  function scheduleManifestWrite() {
+    if (manifestWriteScheduled) return;
+    manifestWriteScheduled = true;
+    manifestWriteChain = manifestWriteChain.then(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      manifestWriteScheduled = false;
+      await fs.writeFile(path.join(cacheDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8').catch(() => {});
+    });
+  }
+
+  const MAX_CONCURRENT_FETCHES = 6;
+  let activeFetches = 0;
+  const fetchQueue = [];
+  const inflightFetches = new Map();
+  function withFetchSlot(fn) {
+    return new Promise((resolve, reject) => {
+      const run = () => {
+        activeFetches++;
+        Promise.resolve()
+          .then(fn)
+          .then(resolve, reject)
+          .finally(() => {
+            activeFetches--;
+            const next = fetchQueue.shift();
+            if (next) next();
+          });
+      };
+      if (activeFetches < MAX_CONCURRENT_FETCHES) run();
+      else fetchQueue.push(run);
+    });
   }
 
   ses.webRequest.onBeforeRequest({ urls: ['wss://*/*', 'ws://*/*'] }, (_details, cb) => {
@@ -377,26 +426,46 @@ async function installOfflineClientProtocol(ses, cacheDir, { appearance = null, 
     const key = `${request.method} ${url.href}`;
     let entry = entries.get(key) || byPath.get(`${request.method} ${url.origin}${url.pathname}`);
     if (!entry && request.method === 'GET') {
-      try {
-        const { net } = require('electron');
-        const timeoutMs = url.pathname.startsWith('/api/') ? 3000 : 30000;
-        const res = await net.fetch(url.href, {
-          bypassCustomProtocolHandlers: true,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (res.status === 200) {
-          const buf = Buffer.from(await res.arrayBuffer());
-          const hash = sha256(buf);
-          await fs.writeFile(path.join(cacheDir, 'objects', hash), buf);
-          const type = res.headers.get('content-type') || 'application/octet-stream';
-          entry = { hash, status: 200, type };
-          entries.set(key, entry);
-          byPath.set(`${request.method} ${url.origin}${url.pathname}`, entry);
-          bodyCache.set(hash, buf);
-          manifest.entries[key] = entry;
-          await fs.writeFile(path.join(cacheDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
-        }
-      } catch {}
+      const fetchKey = url.href;
+      if (!inflightFetches.has(fetchKey)) {
+        inflightFetches.set(
+          fetchKey,
+          withFetchSlot(async () => {
+            const { net } = require('electron');
+            const timeoutMs = url.pathname.startsWith('/api/') ? 3000 : 30000;
+            const maxAttempts = url.pathname.startsWith('/api/') ? 1 : 3;
+            for (let attempt = 0; attempt < maxAttempts; attempt++) {
+              try {
+                const res = await net.fetch(url.href, {
+                  bypassCustomProtocolHandlers: true,
+                  signal: AbortSignal.timeout(timeoutMs),
+                });
+                if (res.status === 200) {
+                  const buf = Buffer.from(await res.arrayBuffer());
+                  const hash = sha256(buf);
+                  await fs.writeFile(path.join(cacheDir, 'objects', hash), buf);
+                  const type = res.headers.get('content-type') || 'application/octet-stream';
+                  const cachedEntry = { hash, status: 200, type };
+                  entries.set(key, cachedEntry);
+                  byPath.set(`${request.method} ${url.origin}${url.pathname}`, cachedEntry);
+                  bodyCache.set(hash, buf);
+                  manifest.entries[key] = cachedEntry;
+                  scheduleManifestWrite();
+                  return cachedEntry;
+                }
+                if (res.status !== 429 && res.status < 500) return null;
+              } catch {}
+              if (attempt + 1 < maxAttempts) {
+                await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+              }
+            }
+            return null;
+          }).finally(() => {
+            inflightFetches.delete(fetchKey);
+          })
+        );
+      }
+      entry = await inflightFetches.get(fetchKey);
     }
     if (!entry) {
       return new Response('', { status: 404 });
