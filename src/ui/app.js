@@ -379,7 +379,7 @@ async function loadReplayFile(filePath) {
     if (isQp2) {
       countdownCheck.checked = false;
       countdownCheck.disabled = true;
-      countdownLabel.title = 'Không thể bật khi replay là QP2';
+      countdownLabel.title = 'Countdown cannot be enabled for Quick Play 2 replays.';
     } else {
       if (countdownCheck.disabled) countdownCheck.checked = true;
       countdownCheck.disabled = false;
@@ -388,7 +388,7 @@ async function loadReplayFile(filePath) {
     if (info.singleplayer) {
       scoreboardCheck.checked = false;
       scoreboardCheck.disabled = true;
-      scoreboardLabel.title = 'Không thể bật khi là file .ttr';
+      scoreboardLabel.title = 'Scoreboard cannot be enabled for singleplayer (.ttr) replays.';
     } else {
       if (scoreboardCheck.disabled) scoreboardCheck.checked = true;
       scoreboardCheck.disabled = false;
