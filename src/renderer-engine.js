@@ -177,7 +177,7 @@ async function renderReplay({
         ? `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
         .oob_modal.tetra_modal { position: relative !important; top: 0 !important; left: 0 !important; transform: none !important; margin: 24px !important; opacity: 1 !important; animation: none !important; transition: none !important; max-height: none !important; }
-        .tetra_modal_close, .tetra_modal_action { display: none !important; }
+        .tetra_modal_close, .tetra_modal_action, .tetra_modal_jump { display: none !important; }
       `
         : `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
