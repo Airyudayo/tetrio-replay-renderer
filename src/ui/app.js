@@ -101,7 +101,6 @@ const openFolderBtn = document.getElementById('openFolderBtn');
 
 // Engine Tab Elements (Graphics + Gameplay)
 const graphicsSelect = document.getElementById('graphicsSelect');
-const encoderSelect = document.getElementById('encoderSelect');
 const bgOpacityRange = document.getElementById('bgOpacityRange');
 const bgOpacityVal = document.getElementById('bgOpacityVal');
 const boardOpacityRange = document.getElementById('boardOpacityRange');
@@ -403,7 +402,6 @@ async function loadReplayFile(filePath) {
 }
 
 window.api.onProgress((data) => {
-  if (data.encoder) encoderBadge.textContent = data.encoder.toUpperCase();
   if (data.stage) statusText.textContent = data.stage;
   if (typeof data.progress === 'number') {
     const pct = Math.round(Math.max(0, Math.min(1, data.progress)) * 100);
@@ -515,7 +513,6 @@ renderBtn.addEventListener('click', async () => {
       roundsSpec: getSelectedRoundsSpec(),
       appearancePath: appearanceInput.value.trim(),
       graphicsPreset: graphicsSelect.value,
-      encoder: encoderSelect.value,
       bgOpacity: Number(bgOpacityRange.value),
       boardOpacity: Number(boardOpacityRange.value),
       bgmVolume: Number(bgmVolumeRange.value) / 100,

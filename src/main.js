@@ -28,7 +28,6 @@ function parseCliArgs(argv) {
     rounds: '',
     appearance: '',
     graphics: 'high',
-    encoder: 'auto',
     bgOpacity: 100,
     boardOpacity: 85,
     countdown: true,
@@ -49,7 +48,6 @@ function parseCliArgs(argv) {
     else if (a === '--rounds') opts.rounds = rest[++i] || '';
     else if (a === '--appearance') opts.appearance = rest[++i] || '';
     else if (a === '--graphics') opts.graphics = rest[++i] || 'high';
-    else if (a === '--encoder') opts.encoder = rest[++i] || 'auto';
     else if (a === '--bg-opacity') opts.bgOpacity = Number(rest[++i]);
     else if (a === '--board-opacity') opts.boardOpacity = Number(rest[++i]);
     else if (a === '--no-countdown') opts.countdown = false;
@@ -87,7 +85,6 @@ Options:
   --rounds <list>     Rounds to render, e.g. "1,3,5" or "2-4"
   --appearance <file> Optional .ttc or .tpse appearance file
   --graphics <preset> high | medium | low | minimal (default: high)
-  --encoder <name>    auto | libx264 | h264_nvenc | h264_amf | h264_qsv | h264_vaapi (default: auto)
   --bg-opacity <0..100>   Background opacity percentage (default: 100)
   --board-opacity <0..100> Board opacity percentage (default: 85)
   --no-countdown      Skip 3-2-1 countdown (still shows GO!)
@@ -125,7 +122,6 @@ Options:
     roundsSpec: opts.rounds,
     appearancePath: opts.appearance,
     graphicsPreset: opts.graphics,
-    encoder: opts.encoder,
     bgOpacity: opts.bgOpacity,
     boardOpacity: opts.boardOpacity,
     countdown: opts.countdown,
