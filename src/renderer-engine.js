@@ -490,6 +490,15 @@ async function renderReplay({
       if (!videoProc.killed) videoProc.kill('SIGKILL');
     } catch { }
     await fsp.rm(workDir, { recursive: true, force: true }).catch(() => { });
+    try {
+      const entries = await fsp.readdir(outDir, { withFileTypes: true });
+      for (const ent of entries) {
+        if (ent.isDirectory() && ent.name.startsWith('.tetrio-render-tmp-')) {
+          await fsp.rm(path.join(outDir, ent.name), { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    } catch {}
+    await ses.clearCache().catch(() => {});
   }
 }
 

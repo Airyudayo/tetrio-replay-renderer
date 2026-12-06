@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
 const { hasPreparedClient, prepareClient } = require('./client-cache');
@@ -272,6 +273,7 @@ app.whenReady().then(async () => {
     const isMulti = Array.isArray(parsedJson.replay?.rounds) || Array.isArray(parsedJson.rounds);
     const ext = isMulti ? '.ttrm' : '.ttr';
     const replaysDir = path.join(getCacheDir(), 'replays');
+    await fsp.rm(replaysDir, { recursive: true, force: true }).catch(() => {});
     await fsp.mkdir(replaysDir, { recursive: true });
     const savedPath = path.join(replaysDir, `${id}${ext}`);
     await fsp.writeFile(savedPath, text, 'utf8');
@@ -336,6 +338,12 @@ app.whenReady().then(async () => {
   ipcMain.handle('app:open-folder', async (_ev, filePath) => {
     if (filePath) shell.showItemInFolder(filePath);
   });
+});
+
+app.on('will-quit', () => {
+  try {
+    fs.rmSync(path.join(getCacheDir(), 'replays'), { recursive: true, force: true });
+  } catch {}
 });
 
 app.on('window-all-closed', () => {

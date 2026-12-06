@@ -23,6 +23,13 @@ window.__runReplayExport = async function ({
   window.__enableReplayCountdown = Boolean(countdown);
   const bridge = window.__rendererBridge;
 
+  // Lock viewport dimensions & DPR to requested render resolution so OS screen size / DPI never clamps PixiJS quality
+  try {
+    Object.defineProperty(window, 'innerWidth', { get: () => width, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { get: () => height, configurable: true });
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: true });
+  } catch {}
+
   // 1. Wait for TETR.IO engine (__native), preload, & entry screen
   let offlineEntered = false;
   for (let i = 0; i < 120; i++) {
@@ -65,9 +72,27 @@ window.__runReplayExport = async function ({
   }
   if (!startEl || startEl.offsetParent === null) throw new Error('TETR.IO did not open replay import dialog.');
 
-  // Ensure TETR.IO's stage layout is centered for the window size before freezing
+  // Ensure TETR.IO's stage layout & PixiJS WebGL buffer match the exact requested resolution
+  try {
+    if (native.app?.renderer) {
+      native.app.renderer.resolution = 1;
+      native.app.renderer.resize(width, height);
+    }
+    if (native.foreground?.renderer) {
+      native.foreground.renderer.resolution = 1;
+      native.foreground.renderer.resize(width, height);
+    }
+  } catch {}
   window.dispatchEvent(new Event('resize'));
   await new Promise((r) => setTimeout(r, 150));
+  try {
+    if (native.app?.renderer && (native.app.view?.width !== width || native.app.view?.height !== height)) {
+      native.app.renderer.resize(width, height);
+    }
+    if (native.foreground?.renderer && (native.foreground.view?.width !== width || native.foreground.view?.height !== height)) {
+      native.foreground.renderer.resize(width, height);
+    }
+  } catch {}
 
   // Capture TETR.IO's native .tetra_modal profile cards BEFORE freezing timers
   const loadedProfiles = [];
