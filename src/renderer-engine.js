@@ -271,7 +271,7 @@ async function renderReplay({
       const targetH = Math.max(height, Math.min(maxCap, Number(layoutInfo.fullH) || height));
       if (targetH > height) {
         latestImage = null;
-        offWin.setSize(width, targetH);
+        offWin.setContentSize(width, targetH);
       }
       offWin.webContents.invalidate();
       for (let i = 0; i < 20; i++) {

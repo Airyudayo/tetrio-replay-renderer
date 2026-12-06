@@ -977,13 +977,15 @@ window.__runReplayExport = async function ({
           const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - scrollStartSec) / scrollDur)) : 1;
           const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
           const scrollY = Math.round(maxScrollY * easeScroll);
+          const ovFooterH = resultFooterH > 0 && resultFooterH < height ? resultFooterH : fH;
           const srcScrollY = Math.round(scrollY * fullImgScale);
-          const srcViewH = Math.round((height - fH) * fullImgScale);
-          const srcFH = Math.round(fH * fullImgScale);
-          if (fH > 0 && maxScrollY > 0) {
-            const viewH = height - fH;
+          const srcViewH = Math.round((height - ovFooterH) * fullImgScale);
+          if (ovFooterH > 0 && maxScrollY > 0) {
+            const viewH = height - ovFooterH;
             ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, srcViewH, 0, 0, width, viewH);
-            ctx.drawImage(fullResultImg, 0, fullResultImg.height - srcFH, fullResultImg.width, srcFH, 0, height - fH, width, fH);
+            const natScale = nativeResultImg.width / width;
+            const srcNatFH = Math.round(ovFooterH * natScale);
+            ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - srcNatFH, nativeResultImg.width, srcNatFH, 0, height - ovFooterH, width, ovFooterH);
           } else {
             ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, Math.round(height * fullImgScale), 0, 0, width, height);
           }
