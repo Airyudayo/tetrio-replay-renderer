@@ -433,9 +433,6 @@ async function renderReplay({
   const ses = session.fromPartition(partition, { cache: false });
   await installOfflineClientProtocol(ses, cacheDir, { appearance, graphicsPreset, videoOverrides });
 
-  onProgress({ stage: 'Fetching player profiles...', progress: 0.025 });
-  const playerProfiles = await fetchPlayerProfiles(parsed.players, ses);
-
   const onProgressIpc = (_ev, data) => onProgress(data);
   const onEncoderModeIpc = (_ev, mode) => {
     encoderMode = mode;
@@ -559,6 +556,9 @@ async function renderReplay({
       backgroundThrottling: false,
     },
   });
+
+  onProgress({ stage: 'Fetching player profiles...', progress: 0.025 });
+  const playerProfiles = await fetchPlayerProfiles(parsed.players, ses);
 
   let aborted = false;
   const onAbort = () => {
