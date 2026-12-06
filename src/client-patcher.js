@@ -204,6 +204,15 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
         },
         'zenith_replay_start'
       );
+      const soloEndRe = new RegExp(
+        `(${domFnVar}\\("replaytools"\\)\\.classList\\.add\\("disabled"\\),[a-zA-Z_$][\\w$]*\\.setUnsafeTimeout\\(\\(\\(\\)=>\\{[a-zA-Z_$][\\w$]*\\(!0\\),)(${audioVar}\\.BgmPlaySmoothly\\(.*?\\))(,${domFnVar}\\("replay"\\)\\.classList\\.add\\("hidden"\\))`
+      );
+      replaceOne(
+        soloEndRe,
+        (m) =>
+          `${m[1]}(window.__zenithPres?(${audioVar}.BgmDynSetParam("state",0),(window.__zenithPres.primary=null)):${m[2]})${m[3]}`,
+        'zenith_replay_end'
+      );
     }
   }
 
