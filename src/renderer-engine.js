@@ -189,7 +189,7 @@ async function renderReplay({
       `
         : `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding: 2.5vh 0 44px 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: safe center !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding: ${isZenith ? '1.2vh 0 40px 0' : '2.5vh 0 44px 0'} !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: safe center !important; zoom: ${isZenith ? '0.66' : '0.84'} !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #results > .scroller_block { margin-left: auto !important; margin-right: auto !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 44px !important; margin: 0 auto !important; }
@@ -235,7 +235,17 @@ async function renderReplay({
       }
       const layoutInfo = await offWin.webContents
         .executeJavaScript(`(() => {
-          const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
+          const resEl = document.getElementById('results');
+          if (${isZenith ? 'true' : 'false'} && resEl) {
+            const avail = ${height} - 44;
+            const curZoom = parseFloat(getComputedStyle(resEl).zoom) || 0.66;
+            const contentH = resEl.scrollHeight;
+            if (contentH > avail && contentH > 0) {
+              const nextZoom = Math.max(0.42, Math.min(0.75, curZoom * (avail / (contentH + 16))));
+              resEl.style.setProperty('zoom', String(nextZoom), 'important');
+            }
+          }
+          const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || resEl;
           const playersEl = document.getElementById('multilogplayers');
           const ml = document.getElementById('multilog');
           const ft = document.getElementById('footer');
@@ -244,7 +254,7 @@ async function renderReplay({
             ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
             : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
           return {
-            fullH: el ? Math.ceil(el.scrollHeight) : ${height},
+            fullH: ${isZenith ? 'true' : 'false'} ? ${height} : (el ? Math.ceil(el.scrollHeight) : ${height}),
             roundsTop,
             footerH,
           };
