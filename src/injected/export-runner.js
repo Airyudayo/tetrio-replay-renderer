@@ -828,10 +828,12 @@ window.__runReplayExport = async function ({
       }
 
       const isZenithTabs = Boolean(isZenith && nativeResultImg && fullResultImg);
-      const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
+      const scale = height / 1080;
+      const zenithFooterText = (document.getElementById('footer_text')?.textContent || '').trim().toUpperCase();
+      const fH = isZenithTabs ? Math.round(36 * scale) : (fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0);
       const fullImgScale = isZenithTabs ? (fullResultImg.width / width) : 1;
       const maxScrollY = isZenithTabs
-        ? Math.max(0, Math.round(fullResultImg.height / fullImgScale) - height)
+        ? Math.max(0, Math.round(fullResultImg.height / fullImgScale) - (height - fH))
         : (nativeResultImg ? Math.max(0, Math.round(nativeResultImg.height / (nativeResultImg.width / width)) - height) : 0);
       const overviewDur = 2.5;
       const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
@@ -843,7 +845,6 @@ window.__runReplayExport = async function ({
       const fadeOutDur = 0.5;
       const resultFrames = Math.round(fps * (resultDurationSec + fadeOutDur));
       let bgmFadedOut = false;
-      const scale = height / 1080;
       const cx = width / 2;
       let resultSimSteps = 0;
 
@@ -977,18 +978,10 @@ window.__runReplayExport = async function ({
           const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - scrollStartSec) / scrollDur)) : 1;
           const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
           const scrollY = Math.round(maxScrollY * easeScroll);
-          const ovFooterH = resultFooterH > 0 && resultFooterH < height ? resultFooterH : fH;
           const srcScrollY = Math.round(scrollY * fullImgScale);
-          const srcViewH = Math.round((height - ovFooterH) * fullImgScale);
-          if (ovFooterH > 0 && maxScrollY > 0) {
-            const viewH = height - ovFooterH;
-            ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, srcViewH, 0, 0, width, viewH);
-            const natScale = nativeResultImg.width / width;
-            const srcNatFH = Math.round(ovFooterH * natScale);
-            ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - srcNatFH, nativeResultImg.width, srcNatFH, 0, height - ovFooterH, width, ovFooterH);
-          } else {
-            ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, Math.round(height * fullImgScale), 0, 0, width, height);
-          }
+          const viewH = height - fH;
+          const srcViewH = Math.round(viewH * fullImgScale);
+          ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, srcViewH, 0, 0, width, viewH);
         } else if (nativeResultImg) {
           const natScale = nativeResultImg.width / width;
           let scrollY = 0;
@@ -1218,6 +1211,17 @@ window.__runReplayExport = async function ({
             ctx.fillStyle = '#9ec4a6';
             ctx.fillText(replayFooter, 16 * scale, height - 17 * scale);
           }
+        }
+        if (isZenithTabs && zenithFooterText) {
+          ctx.fillStyle = 'rgba(24, 28, 39, 0.92)';
+          ctx.fillRect(0, height - fH, width, fH);
+          ctx.fillStyle = 'rgba(101, 116, 151, 0.55)';
+          ctx.fillRect(0, height - fH, width, Math.max(1, Math.round(1.5 * scale)));
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.font = `600 ${Math.round(17 * scale)}px ${font}`;
+          ctx.fillStyle = '#b8c8eb';
+          ctx.fillText(zenithFooterText, Math.round(18 * scale), height - fH / 2);
         }
         ctx.restore();
 
