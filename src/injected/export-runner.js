@@ -577,6 +577,9 @@ window.__runReplayExport = async function ({
           victorySimSteps++;
         }
         for (let s = 0; s < 4; s++) await Promise.resolve();
+        if (window.__offlineBgmJobs?.size) {
+          await Promise.allSettled([...window.__offlineBgmJobs]);
+        }
 
         // Keep TETR.IO's Pixi stage animating underneath
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
@@ -711,6 +714,12 @@ window.__runReplayExport = async function ({
 
     // Render TETR.IO #results screen (populated by engine DOM) with right-to-left slide animation
     if (isFinalRound) {
+      if (window.__zenithPres) {
+        window.__zenithPres.primary = null;
+        try {
+          native.audio?.BgmDynSetParam?.('state', 0);
+        } catch {}
+      }
       try {
         native.audio?.SePlay?.('showscore');
       } catch {}
@@ -723,6 +732,9 @@ window.__runReplayExport = async function ({
       for (let w = 0; w < 50; w++) {
         window.__timeline.step(1000 / 60);
         for (let s = 0; s < 4; s++) await Promise.resolve();
+        if (window.__offlineBgmJobs?.size) {
+          await Promise.allSettled([...window.__offlineBgmJobs]);
+        }
         const resEl = document.getElementById(targetResultId);
         if (resEl && !resEl.classList.contains('hidden')) break;
       }
@@ -857,6 +869,9 @@ window.__runReplayExport = async function ({
           resultSimSteps++;
         }
         for (let s = 0; s < 4; s++) await Promise.resolve();
+        if (window.__offlineBgmJobs?.size) {
+          await Promise.allSettled([...window.__offlineBgmJobs]);
+        }
 
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
           native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
