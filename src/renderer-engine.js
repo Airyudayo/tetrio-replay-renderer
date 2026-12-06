@@ -239,6 +239,12 @@ async function renderReplay({
       const layoutInfo = await offWin.webContents
         .executeJavaScript(`(() => {
           const resEl = document.getElementById('results');
+          if (${Number(payload.forcedRootFontPx) > 0 ? 'true' : 'false'}) {
+            document.documentElement.style.setProperty('font-size', '${Number(payload.forcedRootFontPx) || 16}px', 'important');
+          }
+          if (${Number(payload.forcedResFontPx) > 0 ? 'true' : 'false'} && resEl) {
+            resEl.style.setProperty('font-size', '${Number(payload.forcedResFontPx) || 16}px', 'important');
+          }
           if (${Number(payload.forcedZoom) > 0 ? 'true' : 'false'} && resEl) {
             resEl.style.setProperty('zoom', '${Number(payload.forcedZoom) || 0.66}', 'important');
           } else if (${isZenith && !payload.isFullStats ? 'true' : 'false'} && resEl) {
@@ -263,6 +269,8 @@ async function renderReplay({
             ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
             : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
           const fullZoom = resEl ? (parseFloat(getComputedStyle(resEl).zoom) || 0.66) : 0.66;
+          const rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+          const resFontPx = resEl ? (parseFloat(getComputedStyle(resEl).fontSize) || 16) : 16;
           const firstBlock = resEl ? resEl.querySelector('.scroller_block') : null;
           const topOffset = firstBlock ? Math.max(0, Math.round(firstBlock.getBoundingClientRect().top)) : 0;
           const fullH = ${payload.isFullStats ? 'true' : 'false'} && resEl
@@ -274,9 +282,11 @@ async function renderReplay({
             footerH,
             usedZoom: fullZoom,
             topOffset,
+            rootFontPx,
+            resFontPx,
           };
         })()`)
-        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0, usedZoom: 0.66, topOffset: 0 }));
+        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0, usedZoom: 0.66, topOffset: 0, rootFontPx: 16, resFontPx: 16 }));
       const maxCap = payload.isFullStats ? height * 6 : height * 4;
       const targetH = Math.max(height, Math.min(maxCap, Number(layoutInfo.fullH) || height));
       if (targetH > height) {
@@ -295,6 +305,8 @@ async function renderReplay({
         footerH: Number(layoutInfo.footerH) || 0,
         usedZoom: Number(layoutInfo.usedZoom) || 0.66,
         topOffset: Number(layoutInfo.topOffset) || 0,
+        rootFontPx: Number(layoutInfo.rootFontPx) || 16,
+        resFontPx: Number(layoutInfo.resFontPx) || 16,
       };
     } catch {
       return null;
