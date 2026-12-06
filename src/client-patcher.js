@@ -43,6 +43,8 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
 
   const trMatch = source.match(/(\w+)\.Zenith=class extends \1/);
   const trVar = trMatch ? trMatch[1] : null;
+  const profileMatch = source.match(/function (\w+)\(e\)\{const t=document\.createElement\("div"\);t\.classList\.add\("oob_modal"\),t\.classList\.add\("tetra_modal"\)/);
+  const profileVar = profileMatch ? profileMatch[1] : null;
 
   // 1. Offline anonymous entry bypass
   replaceOne(
@@ -69,7 +71,7 @@ function patchTetrioClient(source, { appearance = null, graphicsPreset = null, v
   const gamesGetter = multiplexVar ? `(${multiplexVar}?.games||[])` : '[]';
   replaceOne(
     /window\.DEVHOOK_LOAD_REPLAY_RAW=e=>/,
-    `window.__native={get games(){return ${gamesGetter}},get soloReplay(){return ${soloVar}},get app(){return ${appVar}},get foreground(){return ${fgVar}},get pixi(){return window.__nativePixi},get settings(){return ${settingsVar}},get audio(){return ${audioVar}}};window.DEVHOOK_LOAD_REPLAY_RAW=e=>`,
+    `window.__native={get games(){return ${gamesGetter}},get soloReplay(){return ${soloVar}},get app(){return ${appVar}},get foreground(){return ${fgVar}},get pixi(){return window.__nativePixi},get settings(){return ${settingsVar}},get audio(){return ${audioVar}},openProfile:${profileVar || 'null'}};window.DEVHOOK_LOAD_REPLAY_RAW=e=>`,
     'native_hook'
   );
 

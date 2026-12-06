@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { BrowserWindow, session } = require('electron');
+const { BrowserWindow, session, net } = require('electron');
 const { patchTetrioClient } = require('./client-patcher');
 const { readReplay } = require('./replay');
 
@@ -278,6 +278,100 @@ async function installOfflineClientProtocol(ses, cacheDir, { appearance = null, 
         status: 200,
         headers: { 'content-type': custom.contentType, 'access-control-allow-origin': '*' },
       });
+    }
+
+    if (request.method === 'GET' && url.origin === 'https://tetr.io') {
+      const resolveMatch = url.pathname.match(/^\/api\/users\/([^/]+)\/resolve$/);
+      if (resolveMatch) {
+        try {
+          const target = decodeURIComponent(resolveMatch[1]).toLowerCase();
+          const res = await net.fetch(`https://ch.tetr.io/api/users/${encodeURIComponent(target)}`, {
+            bypassCustomProtocolHandlers: true,
+            signal: AbortSignal.timeout(4000),
+          });
+          const data = res.ok ? await res.json() : null;
+          if (data?.success && data?.data?._id) {
+            return new Response(JSON.stringify({ success: true, _id: data.data._id }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          console.error('[client-cache] resolve failed:', res.status, target);
+        } catch (err) {
+          console.error('[client-cache] resolve error:', err);
+        }
+        return new Response(JSON.stringify({ success: false, error: 'User not found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      const userMatch = url.pathname.match(/^\/api\/users\/([^/]+)$/);
+      if (userMatch) {
+        try {
+          const target = decodeURIComponent(userMatch[1]).toLowerCase();
+          const [uRes, sRes] = await Promise.all([
+            net.fetch(`https://ch.tetr.io/api/users/${encodeURIComponent(target)}`, {
+              bypassCustomProtocolHandlers: true,
+              signal: AbortSignal.timeout(4000),
+            }),
+            net.fetch(`https://ch.tetr.io/api/users/${encodeURIComponent(target)}/summaries`, {
+              bypassCustomProtocolHandlers: true,
+              signal: AbortSignal.timeout(4000),
+            }),
+          ]);
+          const uJson = uRes.ok ? await uRes.json() : null;
+          const sJson = sRes.ok ? await sRes.json() : null;
+          if (uJson?.success && uJson?.data) {
+            const u = uJson.data;
+            const s = sJson?.success && sJson?.data ? sJson.data : {};
+            const achList = Array.isArray(s.achievements) ? s.achievements : [];
+            const featuredAchievements = Array.isArray(u.achievements)
+              ? u.achievements
+                  .map((item) => (typeof item === 'number' ? achList.find((a) => a.k === item) : item))
+                  .filter(Boolean)
+              : [];
+            const payload = {
+              success: true,
+              user: {
+                ...u,
+                achievements: featuredAchievements,
+                friendCount: u.friend_count || 0,
+                oldusernames: u.oldusernames || [],
+                league: s.league || null,
+                records: {
+                  '40l': s['40l'] || null,
+                  blitz: s.blitz || null,
+                  zenith: s.zenith || null,
+                  zenithex: s.zenithex || null,
+                },
+              },
+            };
+            return new Response(JSON.stringify(payload), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          console.error('[client-cache] user failed:', uRes.status, sRes.status, target);
+        } catch (err) {
+          console.error('[client-cache] user error:', err);
+        }
+        return new Response(JSON.stringify({ success: false, error: 'User not found' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url.pathname.startsWith('/user-content/')) {
+        try {
+          return await net.fetch(url.href, {
+            bypassCustomProtocolHandlers: true,
+            signal: AbortSignal.timeout(3500),
+          });
+        } catch {
+          return new Response('', { status: 404 });
+        }
+      }
     }
 
     const key = `${request.method} ${url.href}`;

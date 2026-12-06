@@ -11,7 +11,7 @@ window.__runReplayExport = async function ({
   showHeader = false,
   showScoreboard = true,
   scoreboard = null,
-  playerProfiles = [],
+  players = [],
   roundCount = 1,
   bgOpacity = 100,
   bgmVolume = 1,
@@ -67,6 +67,86 @@ window.__runReplayExport = async function ({
   window.dispatchEvent(new Event('resize'));
   await new Promise((r) => setTimeout(r, 150));
 
+  // Capture TETR.IO's native .tetra_modal profile cards BEFORE freezing timers
+  const loadedProfiles = [];
+  const targetPlayers = (Array.isArray(players) ? players : []).slice(0, singleplayer ? 1 : 2);
+  if (typeof native.openProfile === 'function' && targetPlayers.length > 0) {
+    bridge.sendProgress({ stage: 'Fetching player profiles...', progress: 0.025 });
+    const prevJsonFlag = window.X_USE_JSON_API_USE_ON_BOT_ACCOUNT_ONLY;
+    window.X_USE_JSON_API_USE_ON_BOT_ACCOUNT_ONLY = true;
+    try {
+      for (const p of targetPlayers) {
+        const pName = typeof p === 'string' ? p : p?.username;
+        if (!pName || pName.startsWith('Player ')) {
+          loadedProfiles.push(null);
+          continue;
+        }
+        try {
+          for (const m of document.querySelectorAll('.oob_modal.tetra_modal')) m.remove();
+          native.openProfile({ username: String(pName).toLowerCase() });
+
+          let modalEl = null;
+          for (let i = 0; i < 60; i++) {
+            const candidate = document.querySelector('.oob_modal.tetra_modal');
+            if (candidate && !candidate.classList.contains('busy')) {
+              modalEl = candidate;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          if (modalEl) {
+            await new Promise((r) => setTimeout(r, 250));
+            const headHtml = [...document.querySelectorAll('head link[rel="stylesheet"], head style')]
+              .map((el) => el.outerHTML)
+              .join('');
+            const bodyDataAttrs = [...document.body.attributes]
+              .filter((a) => a.name.startsWith('data-'))
+              .map((a) => `${a.name}="${a.value.replace(/"/g, '&quot;')}"`)
+              .join(' ');
+            const captured = await bridge.capturePage({
+              isProfileModal: true,
+              headHtml,
+              htmlClass: document.documentElement.className,
+              htmlStyle: document.documentElement.getAttribute('style') || '',
+              bodyClass: document.body.className,
+              bodyStyle: document.body.getAttribute('style') || '',
+              bodyDataAttrs,
+              resultsHtml: modalEl.outerHTML,
+            });
+            const closeBtn = modalEl.querySelector('.tetra_modal_close');
+            if (closeBtn) closeBtn.click();
+            else modalEl.remove();
+            await new Promise((r) => setTimeout(r, 80));
+
+            if (captured?.dataUrl) {
+              const cardImg = await new Promise((resolve) => {
+                const im = new Image();
+                im.onload = () => resolve(im);
+                im.onerror = () => resolve(null);
+                im.src = captured.dataUrl;
+              });
+              loadedProfiles.push(cardImg ? { username: pName, cardImg } : null);
+            } else {
+              loadedProfiles.push(null);
+            }
+          } else {
+            const stuck = document.querySelector('.oob_modal.tetra_modal');
+            if (stuck) {
+              const closeBtn = stuck.querySelector('.tetra_modal_close');
+              if (closeBtn) closeBtn.click();
+              else stuck.remove();
+            }
+            loadedProfiles.push(null);
+          }
+        } catch {
+          loadedProfiles.push(null);
+        }
+      }
+    } finally {
+      window.X_USE_JSON_API_USE_ON_BOT_ACCOUNT_ONLY = prevJsonFlag;
+    }
+  }
+
   // 3. Freeze virtual clock right before starting replay playback
   try {
     native.audio?.BgmKill?.();
@@ -95,24 +175,6 @@ window.__runReplayExport = async function ({
 
   const dataReplayEl = document.getElementById('data_replay');
   const font = dataReplayEl ? getComputedStyle(dataReplayEl).fontFamily : 'sans-serif';
-
-  // Preload fetched TETR.IO profile cards for the opening 2.8s overlay
-  const loadedProfiles = await Promise.all(
-    (Array.isArray(playerProfiles) ? playerProfiles : []).map(async (p) => {
-      if (!p) return null;
-      const loadImg = (src) =>
-        src
-          ? new Promise((resolve) => {
-              const im = new Image();
-              im.onload = () => resolve(im);
-              im.onerror = () => resolve(null);
-              im.src = src;
-            })
-          : Promise.resolve(null);
-      const [cardImg, avatarImg] = await Promise.all([loadImg(p.cardDataUrl), loadImg(p.avatarDataUrl)]);
-      return { ...p, cardImg, avatarImg };
-    })
-  );
 
   // Stream raw RGBA frames directly to FFmpeg stdin (zero temp video file, exact 60fps & duration)
   bridge.notifyEncoderMode('ffmpeg-pipe');
