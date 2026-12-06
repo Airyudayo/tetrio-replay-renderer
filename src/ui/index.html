@@ -47,6 +47,14 @@
               <button id="pickReplayBtn" class="btn btn-primary">Browse Replay</button>
             </div>
 
+            <div class="field">
+              <label for="replayIdInput">Replay ID (or URL)</label>
+              <div class="input-row">
+                <input id="replayIdInput" type="text" placeholder="e.g. 6e4710799417 or https://tetr.io/#r:6e4710799417" />
+                <button id="fetchReplayBtn" type="button" class="btn btn-secondary">Load ID</button>
+              </div>
+            </div>
+
             <div id="replayMeta" class="meta-box hidden">
               <div class="meta-row"><span>File</span><strong id="metaFile">-</strong></div>
               <div class="meta-row"><span>Players</span><strong id="metaPlayers">-</strong></div>

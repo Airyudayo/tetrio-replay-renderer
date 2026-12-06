@@ -60,6 +60,8 @@ const clearAppearanceBtn = document.getElementById('clearAppearanceBtn');
 // Render Tab Elements
 const dropZone = document.getElementById('dropZone');
 const pickReplayBtn = document.getElementById('pickReplayBtn');
+const replayIdInput = document.getElementById('replayIdInput');
+const fetchReplayBtn = document.getElementById('fetchReplayBtn');
 const replayMeta = document.getElementById('replayMeta');
 const metaFile = document.getElementById('metaFile');
 const metaPlayers = document.getElementById('metaPlayers');
@@ -344,6 +346,7 @@ function updateButtons() {
     roundsChecklist.querySelectorAll('input[type="checkbox"]:checked').length > 0;
   renderBtn.disabled = busy || !selectedReplayPath || !outputInput.value.trim() || !anyRoundSelected;
   setupBtn.disabled = busy;
+  if (fetchReplayBtn) fetchReplayBtn.disabled = busy || !replayIdInput?.value.trim();
   stopBtn.classList.toggle('hidden', !busy);
   stopBtn.disabled = !busy;
 }
@@ -400,6 +403,31 @@ async function loadReplayFile(filePath) {
     statusText.textContent = `Error loading replay: ${err.message}`;
   }
 }
+
+async function loadReplayById() {
+  const rawId = replayIdInput?.value.trim();
+  if (!rawId || busy) return;
+  fetchReplayBtn.disabled = true;
+  statusText.textContent = 'Downloading replay...';
+  try {
+    const res = await window.api.fetchReplayById(rawId);
+    outputInput.value = res.suggestedOutputPath;
+    await loadReplayFile(res.path);
+  } catch (err) {
+    statusText.textContent = `Error downloading replay: ${err.message}`;
+  } finally {
+    updateButtons();
+  }
+}
+
+fetchReplayBtn?.addEventListener('click', loadReplayById);
+replayIdInput?.addEventListener('input', updateButtons);
+replayIdInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    loadReplayById();
+  }
+});
 
 window.api.onProgress((data) => {
   if (data.stage) statusText.textContent = data.stage;

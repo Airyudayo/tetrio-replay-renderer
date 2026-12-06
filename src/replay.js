@@ -34,6 +34,7 @@ async function readReplay(filePath) {
     );
     const username =
       replay.user?.username ||
+      replay.users?.[0]?.username ||
       replay.endcontext?.user?.username ||
       replay.replay?.options?.username ||
       'Player';

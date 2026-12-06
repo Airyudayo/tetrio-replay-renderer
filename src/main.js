@@ -1,5 +1,6 @@
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const fsp = require('node:fs/promises');
+const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
 const { hasPreparedClient, prepareClient } = require('./client-cache');
 const { readReplay } = require('./replay');
 const { renderReplay } = require('./renderer-engine');
@@ -240,6 +241,45 @@ app.whenReady().then(async () => {
       roundCount: info.roundCount,
       totalFrames: info.totalFrames,
       estimatedSeconds: info.estimatedSeconds,
+    };
+  });
+
+  ipcMain.handle('app:fetch-replay-by-id', async (_ev, rawInput) => {
+    const raw = String(rawInput || '').trim();
+    const rMatch = raw.match(/(?:^|[#/:\s])r:([a-zA-Z0-9_-]{6,32})/i) || raw.match(/\/(?:replay|r)\/([a-zA-Z0-9_-]{6,32})/i);
+    const id = (rMatch ? rMatch[1] : raw.replace(/^r:/i, '')).trim();
+    if (!/^[a-zA-Z0-9_-]{6,32}$/.test(id)) {
+      throw new Error('Invalid Replay ID. Example: 6e4710799417 or https://tetr.io/#r:6e4710799417');
+    }
+
+    const res = await net.fetch(`https://inoue.szy.lol/api/replay/${encodeURIComponent(id)}`, {
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      throw new Error(res.status === 404 ? `Replay "${id}" not found.` : `Failed to download replay (HTTP ${res.status}).`);
+    }
+    const text = await res.text();
+    let parsedJson;
+    try {
+      parsedJson = JSON.parse(text);
+    } catch {
+      throw new Error('Downloaded replay is not valid JSON.');
+    }
+    if (!parsedJson || typeof parsedJson !== 'object' || parsedJson.success === false) {
+      throw new Error(parsedJson?.error || `Replay "${id}" not found.`);
+    }
+
+    const isMulti = Array.isArray(parsedJson.replay?.rounds) || Array.isArray(parsedJson.rounds);
+    const ext = isMulti ? '.ttrm' : '.ttr';
+    const replaysDir = path.join(getCacheDir(), 'replays');
+    await fsp.mkdir(replaysDir, { recursive: true });
+    const savedPath = path.join(replaysDir, `${id}${ext}`);
+    await fsp.writeFile(savedPath, text, 'utf8');
+
+    return {
+      id,
+      path: savedPath,
+      suggestedOutputPath: path.join(app.getPath('downloads'), `${id}.mp4`),
     };
   });
 
