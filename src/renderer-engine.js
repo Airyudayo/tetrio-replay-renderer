@@ -58,6 +58,7 @@ async function renderReplay({
 }) {
   const parsed = await readReplay(replayPath);
   const modeLower = String(parsed.mode || '').toLowerCase();
+  const isZenith = modeLower === 'zenith' || modeLower === 'zenithex';
   const countdownAllowed = !parsed.singleplayer || modeLower === '40l' || modeLower === 'blitz';
   const effectiveCountdown = countdownAllowed ? Boolean(countdown) : false;
   const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
@@ -177,6 +178,9 @@ async function renderReplay({
       offWin.webContents.on('paint', (_e, _dirty, image) => {
         if (image && !image.isEmpty()) latestImage = image;
       });
+      const footerBg = isZenith ? 'rgba(24, 28, 39, 0.92)' : 'rgba(24, 38, 28, 0.92)';
+      const footerBorder = isZenith ? 'rgba(101, 116, 151, 0.55)' : 'rgba(110, 175, 125, 0.48)';
+      const footerTextCol = isZenith ? '#b8c8eb' : '#d8f3dc';
       const extraCss = payload.isProfileModal
         ? `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
@@ -185,12 +189,13 @@ async function renderReplay({
       `
         : `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding-top: 2.5vh !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results { position: fixed !important; inset: 0 !important; margin: 0 auto !important; padding: 2.5vh 0 44px 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: safe center !important; zoom: 0.84 !important; overflow: hidden !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+        #results > .scroller_block { margin-left: auto !important; margin-right: auto !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 44px !important; margin: 0 auto !important; }
-        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; height: 34px !important; background: rgba(24, 38, 28, 0.92) !important; border-top: 1.5px solid rgba(110, 175, 125, 0.48) !important; display: flex !important; align-items: center !important; padding: 0 18px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
+        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; height: 34px !important; background: ${footerBg} !important; border-top: 1.5px solid ${footerBorder} !important; display: flex !important; align-items: center !important; padding: 0 18px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
         #footer > *:not(#footer_text) { display: none !important; }
-        #footer_text { font-family: HUN, sans-serif !important; font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0.04em !important; color: #d8f3dc !important; text-transform: uppercase !important; line-height: 1 !important; white-space: nowrap !important; }
+        #footer_text { font-family: HUN, sans-serif !important; font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0.04em !important; color: ${footerTextCol} !important; text-transform: uppercase !important; line-height: 1 !important; white-space: nowrap !important; }
         #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
       `;
       const html = `<!DOCTYPE html><html class="${payload.htmlClass || ''}" style="${payload.htmlStyle || ''}"><head><base href="https://tetr.io/">${payload.headHtml || ''}<style>${extraCss}</style></head><body class="${payload.bodyClass || ''}" style="${payload.bodyStyle || ''}" ${payload.bodyDataAttrs || ''}>${payload.resultsHtml}${payload.footerHtml || ''}</body></html>`;
