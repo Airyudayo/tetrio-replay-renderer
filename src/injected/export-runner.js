@@ -488,8 +488,8 @@ window.__runReplayExport = async function ({
 
         const scale = height / 1080;
         const isTwo = !singleplayer && loadedProfiles[1];
-        const maxW = Math.round((isTwo ? 580 : 640) * scale);
-        const maxH = Math.round((isTwo ? 340 : 360) * scale);
+        const maxW = Math.round((isTwo ? 640 : 740) * scale);
+        const maxH = Math.round((isTwo ? 380 : 420) * scale);
         const marginX = Math.round(32 * scale);
 
         const drawProfileCard = (prof, side) => {
