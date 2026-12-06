@@ -415,9 +415,9 @@ window.__runReplayExport = async function ({
         ctx.fillText(label, width * 0.13, height * 0.036);
       }
 
-      // Opening player profile card overlay (Round 1: 0.45s -> 3.3s, after opening 0.45s fade-in)
+      // Opening player profile card overlay (Round 1: 0.45s -> 4.45s, 4s duration after fade-in)
       const profSec = i / fps;
-      if (rIdx === 0 && profSec >= 0.45 && profSec <= 3.3 && loadedProfiles.some(Boolean)) {
+      if (rIdx === 0 && profSec >= 0.45 && profSec <= 4.45 && loadedProfiles.some(Boolean)) {
         const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
         let alpha = 1;
         let slideFrac = 0;
@@ -425,8 +425,8 @@ window.__runReplayExport = async function ({
           const u = easeOut((profSec - 0.45) / 0.35);
           alpha = u;
           slideFrac = 1 - u;
-        } else if (profSec > 2.95) {
-          const u = easeOut((profSec - 2.95) / 0.35);
+        } else if (profSec > 4.1) {
+          const u = easeOut((profSec - 4.1) / 0.35);
           alpha = 1 - u;
           slideFrac = u;
         }
@@ -700,6 +700,18 @@ window.__runReplayExport = async function ({
 
         ctx.restore();
 
+        if (tSec >= resultDurationSec) {
+          if (!bgmFadedOut) {
+            bgmFadedOut = true;
+            try {
+              native.audio?.BgmFadeOut?.(fadeOutDur);
+            } catch {}
+          }
+          const fadeOutAlpha = Math.max(0, Math.min(1, (tSec - resultDurationSec) / fadeOutDur));
+          ctx.fillStyle = `rgba(0, 0, 0, ${fadeOutAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
         const imgData = ctx.getImageData(0, 0, width, height);
         await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
         encodedCount++;
@@ -790,8 +802,10 @@ window.__runReplayExport = async function ({
       }
 
       const maxScrollY = nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0;
-      const resultDurationSec = maxScrollY > 0 ? Math.min(8.0, 4.0 + maxScrollY / 260) : 4.0;
-      const resultFrames = Math.round(fps * resultDurationSec);
+      const resultDurationSec = maxScrollY > 0 ? Math.min(9.0, 5.0 + maxScrollY / 260) : 5.0;
+      const fadeOutDur = 0.5;
+      const resultFrames = Math.round(fps * (resultDurationSec + fadeOutDur));
+      let bgmFadedOut = false;
       const scale = height / 1080;
       const cx = width / 2;
       let resultSimSteps = 0;
@@ -1144,6 +1158,18 @@ window.__runReplayExport = async function ({
           }
         }
         ctx.restore();
+
+        if (tSec >= resultDurationSec) {
+          if (!bgmFadedOut) {
+            bgmFadedOut = true;
+            try {
+              native.audio?.BgmFadeOut?.(fadeOutDur);
+            } catch {}
+          }
+          const fadeOutAlpha = Math.max(0, Math.min(1, (tSec - resultDurationSec) / fadeOutDur));
+          ctx.fillStyle = `rgba(0, 0, 0, ${fadeOutAlpha.toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
 
         const imgData = ctx.getImageData(0, 0, width, height);
         await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
