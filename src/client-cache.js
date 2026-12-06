@@ -379,7 +379,10 @@ async function installOfflineClientProtocol(ses, cacheDir, { appearance = null, 
     if (!entry && request.method === 'GET') {
       try {
         const { net } = require('electron');
-        const res = await net.fetch(url.href, { bypassCustomProtocolHandlers: true });
+        const res = await net.fetch(url.href, {
+          bypassCustomProtocolHandlers: true,
+          signal: AbortSignal.timeout(3000),
+        });
         if (res.status === 200) {
           const buf = Buffer.from(await res.arrayBuffer());
           const hash = sha256(buf);

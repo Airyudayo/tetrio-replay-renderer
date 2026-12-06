@@ -23,13 +23,6 @@ window.__runReplayExport = async function ({
   window.__enableReplayCountdown = Boolean(countdown);
   const bridge = window.__rendererBridge;
 
-  // Lock viewport dimensions & DPR to requested render resolution so OS screen size / DPI never clamps PixiJS quality
-  try {
-    Object.defineProperty(window, 'innerWidth', { get: () => width, configurable: true });
-    Object.defineProperty(window, 'innerHeight', { get: () => height, configurable: true });
-    Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: true });
-  } catch {}
-
   // 1. Wait for TETR.IO engine (__native), preload, & entry screen
   let offlineEntered = false;
   for (let i = 0; i < 120; i++) {
@@ -73,6 +66,12 @@ window.__runReplayExport = async function ({
   if (!startEl || startEl.offsetParent === null) throw new Error('TETR.IO did not open replay import dialog.');
 
   // Ensure TETR.IO's stage layout & PixiJS WebGL buffer match the exact requested resolution
+  // Lock viewport dimensions & DPR to requested render resolution so OS screen size / DPI never clamps PixiJS quality
+  try {
+    Object.defineProperty(window, 'innerWidth', { get: () => width, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { get: () => height, configurable: true });
+    Object.defineProperty(window, 'devicePixelRatio', { get: () => 1, configurable: true });
+  } catch { }
   try {
     if (native.app?.renderer) {
       native.app.renderer.resolution = 1;
@@ -82,7 +81,7 @@ window.__runReplayExport = async function ({
       native.foreground.renderer.resolution = 1;
       native.foreground.renderer.resize(width, height);
     }
-  } catch {}
+  } catch { }
   window.dispatchEvent(new Event('resize'));
   await new Promise((r) => setTimeout(r, 150));
   try {
@@ -92,7 +91,7 @@ window.__runReplayExport = async function ({
     if (native.foreground?.renderer && (native.foreground.view?.width !== width || native.foreground.view?.height !== height)) {
       native.foreground.renderer.resize(width, height);
     }
-  } catch {}
+  } catch { }
 
   // Capture TETR.IO's native .tetra_modal profile cards BEFORE freezing timers
   const loadedProfiles = [];
@@ -837,14 +836,14 @@ window.__runReplayExport = async function ({
         window.__zenithPres.primary = null;
         try {
           native.audio?.BgmDynSetParam?.('state', 0);
-        } catch {}
+        } catch { }
       }
       try {
         native.audio?.SePlay?.('showscore');
         if (deferredResultBgm) {
           native.audio?.BgmPlaySmoothly?.(deferredResultBgm);
         }
-      } catch {}
+      } catch { }
 
       let nativeResultImg = null;
       let fullResultImg = null;
@@ -902,11 +901,11 @@ window.__runReplayExport = async function ({
         const loadImg = (url) =>
           url
             ? new Promise((resolve) => {
-                const im = new Image();
-                im.onload = () => resolve(im);
-                im.onerror = () => resolve(null);
-                im.src = url;
-              })
+              const im = new Image();
+              im.onload = () => resolve(im);
+              im.onerror = () => resolve(null);
+              im.src = url;
+            })
             : Promise.resolve(null);
 
         const captured = await captureRes(resEl);
@@ -1346,7 +1345,7 @@ window.__runReplayExport = async function ({
             bgmFadedOut = true;
             try {
               native.audio?.BgmFadeOut?.(fadeOutDur);
-            } catch {}
+            } catch { }
           }
           const fadeOutAlpha = Math.max(0, Math.min(1, (tSec - resultDurationSec) / fadeOutDur));
           ctx.fillStyle = `rgba(0, 0, 0, ${fadeOutAlpha.toFixed(3)})`;
