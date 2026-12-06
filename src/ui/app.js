@@ -77,8 +77,10 @@ const roundsAllBtn = document.getElementById('roundsAllBtn');
 const roundsNoneBtn = document.getElementById('roundsNoneBtn');
 const roundsChecklist = document.getElementById('roundsChecklist');
 const countdownCheck = document.getElementById('countdownCheck');
+const countdownLabel = document.getElementById('countdownLabel');
 const profileCheck = document.getElementById('profileCheck');
 const scoreboardCheck = document.getElementById('scoreboardCheck');
+const scoreboardLabel = document.getElementById('scoreboardLabel');
 const headerCheck = document.getElementById('headerCheck');
 const splitRoundsCheck = document.getElementById('splitRoundsCheck');
 
@@ -373,13 +375,24 @@ async function loadReplayFile(filePath) {
     }
     populateRoundsChecklist(info.roundCount || 1, Boolean(info.singleplayer));
     const modeLower = String(info.mode || '').toLowerCase();
-    const countdownAllowed = !info.singleplayer || modeLower === '40l' || modeLower === 'blitz';
-    if (!countdownAllowed) {
+    const isQp2 = modeLower === 'zenith' || modeLower === 'zenithex';
+    if (isQp2) {
       countdownCheck.checked = false;
       countdownCheck.disabled = true;
+      countdownLabel.title = 'Không thể bật khi replay là QP2';
     } else {
       if (countdownCheck.disabled) countdownCheck.checked = true;
       countdownCheck.disabled = false;
+      countdownLabel.title = '';
+    }
+    if (info.singleplayer) {
+      scoreboardCheck.checked = false;
+      scoreboardCheck.disabled = true;
+      scoreboardLabel.title = 'Không thể bật khi là file .ttr';
+    } else {
+      if (scoreboardCheck.disabled) scoreboardCheck.checked = true;
+      scoreboardCheck.disabled = false;
+      scoreboardLabel.title = '';
     }
     statusText.textContent = 'Replay loaded and ready to render.';
     updateButtons();

@@ -463,6 +463,18 @@ window.__runReplayExport = async function ({
         }
       }
 
+      // Fade in at the start of the video (Round 1: 0s -> 0.45s)
+      if (rIdx === 0) {
+        const fadeSec = i / fps;
+        if (fadeSec < 0.45) {
+          const alpha = 1 - Math.pow(Math.min(1, fadeSec / 0.45), 0.7);
+          if (alpha > 0.005) {
+            ctx.fillStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`;
+            ctx.fillRect(0, 0, width, height);
+          }
+        }
+      }
+
       const imgData = ctx.getImageData(0, 0, width, height);
       await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
       encodedCount++;

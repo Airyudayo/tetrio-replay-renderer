@@ -59,8 +59,9 @@ async function renderReplay({
   const parsed = await readReplay(replayPath);
   const modeLower = String(parsed.mode || '').toLowerCase();
   const isZenith = modeLower === 'zenith' || modeLower === 'zenithex';
-  const countdownAllowed = !parsed.singleplayer || modeLower === '40l' || modeLower === 'blitz';
+  const countdownAllowed = !isZenith;
   const effectiveCountdown = countdownAllowed ? Boolean(countdown) : false;
+  const effectiveScoreboard = !parsed.singleplayer && Boolean(showScoreboard);
   const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
   const selectedRounds = parseRoundSelection(roundsSpec, parsed.roundCount);
 
@@ -349,7 +350,7 @@ async function renderReplay({
         maxSeconds: parsed.estimatedSeconds,
         selectedRounds,
         showHeader,
-        showScoreboard: Boolean(showScoreboard),
+        showScoreboard: effectiveScoreboard,
         scoreboard: parsed.scoreboard,
         players: parsed.players || [],
         roundCount: parsed.roundCount,
