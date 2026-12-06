@@ -53,7 +53,7 @@ async function renderReplay({
   showScoreboard = true,
   splitRounds = false,
   signal = null,
-  onProgress = () => {},
+  onProgress = () => { },
 }) {
   const parsed = await readReplay(replayPath);
   const appearance = appearancePath ? await readAppearanceFile(appearancePath) : null;
@@ -132,7 +132,7 @@ async function renderReplay({
   const onEncoderModeIpc = (_ev, mode) => {
     encoderMode = mode;
   };
-  const onVideoChunkIpc = (_ev, _buf) => {};
+  const onVideoChunkIpc = (_ev, _buf) => { };
   const onRawFrameIpc = (_ev, buf) => {
     return new Promise((resolve) => {
       if (!videoProc.stdin.write(buf)) {
@@ -176,7 +176,7 @@ async function renderReplay({
       const extraCss = payload.isProfileModal
         ? `
         html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
-        .oob_modal.tetra_modal { position: relative !important; top: 0 !important; left: 0 !important; transform: none !important; margin: 24px !important; opacity: 1 !important; animation: none !important; transition: none !important; max-height: none !important; }
+        .oob_modal.tetra_modal { position: relative !important; top: 0 !important; left: 0 !important; transform: none !important; margin: 24px !important; opacity: 1 !important; animation: none !important; transition: none !important; max-height: none !important; background-color: rgba(36, 62, 37, 0.7) !important; }
         .tetra_modal_close, .tetra_modal_action, .tetra_modal_jump { display: none !important; }
       `
         : `
@@ -195,9 +195,11 @@ async function renderReplay({
       });
       await offWin.webContents
         .executeJavaScript(
-          `document.fonts.ready.then(() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = r; i.onerror = r; setTimeout(r, 2000); })))).then(() => new Promise(r => setTimeout(r, 120)))`
+          `document.fonts.ready
+            .then(() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = r; i.onerror = r; setTimeout(r, 2500); }))))
+            .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 220)))))`
         )
-        .catch(() => {});
+        .catch(() => { });
       if (payload.isProfileModal) {
         const modalRect = await offWin.webContents
           .executeJavaScript(`(() => {
@@ -212,6 +214,12 @@ async function renderReplay({
             return { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
           })()`)
           .catch(() => null);
+        latestImage = null;
+        offWin.webContents.invalidate();
+        for (let i = 0; i < 20; i++) {
+          if (latestImage) break;
+          await new Promise((r) => setTimeout(r, 40));
+        }
         const pageImg = await offWin.webContents.capturePage(modalRect || undefined);
         if (!pageImg || pageImg.isEmpty()) return null;
         return { dataUrl: pageImg.toDataURL() };
@@ -254,7 +262,7 @@ async function renderReplay({
     } finally {
       try {
         if (offWin && !offWin.isDestroyed()) offWin.destroy();
-      } catch {}
+      } catch { }
     }
   };
 
@@ -285,10 +293,10 @@ async function renderReplay({
     aborted = true;
     try {
       if (!win.isDestroyed()) win.destroy();
-    } catch {}
+    } catch { }
     try {
       if (!videoProc.killed) videoProc.kill('SIGKILL');
-    } catch {}
+    } catch { }
   };
   if (signal) {
     if (signal.aborted) onAbort();
@@ -426,8 +434,8 @@ async function renderReplay({
     if (!win.isDestroyed()) win.destroy();
     try {
       if (!videoProc.killed) videoProc.kill('SIGKILL');
-    } catch {}
-    await fsp.rm(workDir, { recursive: true, force: true }).catch(() => {});
+    } catch { }
+    await fsp.rm(workDir, { recursive: true, force: true }).catch(() => { });
   }
 }
 
