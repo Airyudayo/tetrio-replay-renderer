@@ -260,22 +260,33 @@ async function renderReplay({
             const curZ = parseFloat(getComputedStyle(resEl).zoom) || 0.66;
             resEl.style.setProperty('padding-top', Math.round(${Number(payload.forcedTop) || 0} / curZ) + 'px', 'important');
           }
-          const el = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || resEl;
+          const mlView = document.getElementById('multilogview');
+          const el = document.querySelector('#multilogview .right_scroller') || mlView || resEl;
           const playersEl = document.getElementById('multilogplayers');
           const ml = document.getElementById('multilog');
           const ft = document.getElementById('footer');
           const footerH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
+          if (!resEl && el && mlView) {
+            const avail = Math.max(200, ${height} - footerH - 8);
+            const curMlZoom = parseFloat(getComputedStyle(el).zoom) || 1;
+            const zoomedH = el.scrollHeight * curMlZoom;
+            if (zoomedH > avail && zoomedH > 0) {
+              const nextMlZoom = Math.max(0.32, Math.min(1, curMlZoom * (avail / (zoomedH + 12))));
+              el.style.setProperty('zoom', String(nextMlZoom), 'important');
+            }
+          }
           const roundsTop = playersEl
             ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
             : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
           const fullZoom = resEl ? (parseFloat(getComputedStyle(resEl).zoom) || 0.66) : 0.66;
+          const mlZoom = el ? (parseFloat(getComputedStyle(el).zoom) || 1) : 1;
           const rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
           const resFontPx = resEl ? (parseFloat(getComputedStyle(resEl).fontSize) || 16) : 16;
           const firstBlock = resEl ? resEl.querySelector('.scroller_block') : null;
           const topOffset = firstBlock ? Math.max(0, Math.round(firstBlock.getBoundingClientRect().top)) : 0;
           const fullH = ${payload.isFullStats ? 'true' : 'false'} && resEl
             ? Math.ceil(Math.max(resEl.getBoundingClientRect().height, resEl.scrollHeight * fullZoom)) + 64
-            : (${isZenith ? 'true' : 'false'} ? ${height} : (el ? Math.ceil(el.scrollHeight) : ${height}));
+            : (${isZenith ? 'true' : 'false'} ? ${height} : (el ? Math.ceil(el.scrollHeight * mlZoom) : ${height}));
           return {
             fullH,
             roundsTop,
