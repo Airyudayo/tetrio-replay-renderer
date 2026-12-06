@@ -434,13 +434,18 @@ window.__runReplayExport = async function ({
 
         const scale = height / 1080;
         const isTwo = !singleplayer && loadedProfiles[1];
-        const drawW = Math.round((isTwo ? 680 : 860) * scale);
-        const drawH = Math.round((isTwo ? 308 : 390) * scale);
+        const maxW = Math.round((isTwo ? 680 : 860) * scale);
+        const maxH = Math.round((isTwo ? 420 : 520) * scale);
         const marginX = Math.round(32 * scale);
-        const cardY = Math.round(height - drawH - 28 * scale);
 
         const drawProfileCard = (prof, side) => {
           if (!prof || !prof.cardImg) return;
+          const imgW = prof.cardImg.naturalWidth || prof.cardImg.width || maxW;
+          const imgH = prof.cardImg.naturalHeight || prof.cardImg.height || Math.round(maxW * 0.45);
+          const fit = Math.min(maxW / imgW, maxH / imgH);
+          const drawW = Math.round(imgW * fit);
+          const drawH = Math.round(imgH * fit);
+          const cardY = Math.round(height - drawH - 28 * scale);
           const isRight = side === 1;
           const baseX = isTwo
             ? (isRight ? width - marginX - drawW : marginX)
@@ -824,9 +829,10 @@ window.__runReplayExport = async function ({
 
       const isZenithTabs = Boolean(isZenith && nativeResultImg && fullResultImg);
       const fH = fullFooterH > 0 && fullFooterH < height ? fullFooterH : 0;
+      const fullImgScale = isZenithTabs ? (fullResultImg.width / width) : 1;
       const maxScrollY = isZenithTabs
-        ? Math.max(0, fullResultImg.height - height)
-        : (nativeResultImg ? Math.max(0, nativeResultImg.height - height) : 0);
+        ? Math.max(0, Math.round(fullResultImg.height / fullImgScale) - height)
+        : (nativeResultImg ? Math.max(0, Math.round(nativeResultImg.height / (nativeResultImg.width / width)) - height) : 0);
       const overviewDur = 2.5;
       const fullPreScrollDur = isZenithTabs ? 0.35 : 0;
       const scrollDur = isZenithTabs ? Math.max(4.0, Math.min(12.0, maxScrollY / 75)) : 0;
@@ -971,14 +977,18 @@ window.__runReplayExport = async function ({
           const sp = scrollDur > 0 ? Math.max(0, Math.min(1, (tSec - scrollStartSec) / scrollDur)) : 1;
           const easeScroll = sp < 0.5 ? 2 * sp * sp : 1 - Math.pow(-2 * sp + 2, 2) / 2;
           const scrollY = Math.round(maxScrollY * easeScroll);
+          const srcScrollY = Math.round(scrollY * fullImgScale);
+          const srcViewH = Math.round((height - fH) * fullImgScale);
+          const srcFH = Math.round(fH * fullImgScale);
           if (fH > 0 && maxScrollY > 0) {
             const viewH = height - fH;
-            ctx.drawImage(fullResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
-            ctx.drawImage(fullResultImg, 0, fullResultImg.height - fH, width, fH, 0, height - fH, width, fH);
+            ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, srcViewH, 0, 0, width, viewH);
+            ctx.drawImage(fullResultImg, 0, fullResultImg.height - srcFH, fullResultImg.width, srcFH, 0, height - fH, width, fH);
           } else {
-            ctx.drawImage(fullResultImg, 0, scrollY, width, height, 0, 0, width, height);
+            ctx.drawImage(fullResultImg, 0, srcScrollY, fullResultImg.width, Math.round(height * fullImgScale), 0, 0, width, height);
           }
         } else if (nativeResultImg) {
+          const natScale = nativeResultImg.width / width;
           let scrollY = 0;
           if (!isZenithTabs && maxScrollY > 0 && tSec > 0.85) {
             const scrollDur = Math.max(1.0, resultDurationSec - 1.55);
@@ -989,18 +999,25 @@ window.__runReplayExport = async function ({
           const footerH = resultFooterH > 0 && resultFooterH < height ? resultFooterH : 0;
           if (!isZenithTabs && resultRoundsTop > 0 && resultRoundsTop < height - footerH) {
             // Keep player score header fixed at top & #footer fixed at bottom, scroll only #multilog rounds
-            ctx.drawImage(nativeResultImg, 0, 0, width, resultRoundsTop, 0, 0, width, resultRoundsTop);
+            const srcTop = Math.round(resultRoundsTop * natScale);
+            const srcScroll = Math.round(scrollY * natScale);
             const viewH = height - resultRoundsTop - footerH;
-            ctx.drawImage(nativeResultImg, 0, resultRoundsTop + scrollY, width, viewH, 0, resultRoundsTop, width, viewH);
+            const srcViewH = Math.round(viewH * natScale);
+            const srcFH = Math.round(footerH * natScale);
+            ctx.drawImage(nativeResultImg, 0, 0, nativeResultImg.width, srcTop, 0, 0, width, resultRoundsTop);
+            ctx.drawImage(nativeResultImg, 0, srcTop + srcScroll, nativeResultImg.width, srcViewH, 0, resultRoundsTop, width, viewH);
             if (footerH > 0) {
-              ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
+              ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - srcFH, nativeResultImg.width, srcFH, 0, height - footerH, width, footerH);
             }
           } else if (!isZenithTabs && footerH > 0 && maxScrollY > 0) {
             const viewH = height - footerH;
-            ctx.drawImage(nativeResultImg, 0, scrollY, width, viewH, 0, 0, width, viewH);
-            ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - footerH, width, footerH, 0, height - footerH, width, footerH);
+            const srcScroll = Math.round(scrollY * natScale);
+            const srcViewH = Math.round(viewH * natScale);
+            const srcFH = Math.round(footerH * natScale);
+            ctx.drawImage(nativeResultImg, 0, srcScroll, nativeResultImg.width, srcViewH, 0, 0, width, viewH);
+            ctx.drawImage(nativeResultImg, 0, nativeResultImg.height - srcFH, nativeResultImg.width, srcFH, 0, height - footerH, width, footerH);
           } else {
-            ctx.drawImage(nativeResultImg, 0, scrollY, width, height, 0, 0, width, height);
+            ctx.drawImage(nativeResultImg, 0, Math.round(scrollY * natScale), nativeResultImg.width, Math.round(height * natScale), 0, 0, width, height);
           }
         } else if (!singleplayer && scoreboard?.final) {
           const finalInfo = scoreboard.final;

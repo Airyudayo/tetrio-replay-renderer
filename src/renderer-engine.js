@@ -167,6 +167,8 @@ async function renderReplay({
         show: false,
         transparent: true,
         frame: false,
+        useContentSize: true,
+        enableLargerThanScreen: true,
         webPreferences: {
           session: ses,
           contextIsolation: true,
@@ -303,6 +305,7 @@ async function renderReplay({
     height,
     show: false,
     useContentSize: true,
+    enableLargerThanScreen: true,
     webPreferences: {
       session: ses,
       preload: path.join(__dirname, 'preload-tetrio.js'),
