@@ -700,18 +700,6 @@ window.__runReplayExport = async function ({
 
         ctx.restore();
 
-        if (tSec >= resultDurationSec) {
-          if (!bgmFadedOut) {
-            bgmFadedOut = true;
-            try {
-              native.audio?.BgmFadeOut?.(fadeOutDur);
-            } catch {}
-          }
-          const fadeOutAlpha = Math.max(0, Math.min(1, (tSec - resultDurationSec) / fadeOutDur));
-          ctx.fillStyle = `rgba(0, 0, 0, ${fadeOutAlpha.toFixed(3)})`;
-          ctx.fillRect(0, 0, width, height);
-        }
-
         const imgData = ctx.getImageData(0, 0, width, height);
         await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
         encodedCount++;
