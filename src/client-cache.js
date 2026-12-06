@@ -146,8 +146,8 @@ async function prepareClient({ cacheDir, replayPath = null, onProgress = () => {
   });
 
   const win = new BrowserWindow({
-    width: 1280,
-    height: 720,
+    width: 1920,
+    height: 1080,
     show: false,
     webPreferences: {
       session: ses,
@@ -379,9 +379,10 @@ async function installOfflineClientProtocol(ses, cacheDir, { appearance = null, 
     if (!entry && request.method === 'GET') {
       try {
         const { net } = require('electron');
+        const timeoutMs = url.pathname.startsWith('/api/') ? 3000 : 30000;
         const res = await net.fetch(url.href, {
           bypassCustomProtocolHandlers: true,
-          signal: AbortSignal.timeout(3000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (res.status === 200) {
           const buf = Buffer.from(await res.arrayBuffer());
