@@ -415,18 +415,18 @@ window.__runReplayExport = async function ({
         ctx.fillText(label, width * 0.13, height * 0.036);
       }
 
-      // Opening player profile card overlay (Round 1: 0.15s -> 3.0s)
+      // Opening player profile card overlay (Round 1: 0.45s -> 3.3s, after opening 0.45s fade-in)
       const profSec = i / fps;
-      if (rIdx === 0 && profSec >= 0.15 && profSec <= 3.0 && loadedProfiles.some(Boolean)) {
+      if (rIdx === 0 && profSec >= 0.45 && profSec <= 3.3 && loadedProfiles.some(Boolean)) {
         const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
         let alpha = 1;
         let slideFrac = 0;
-        if (profSec < 0.5) {
-          const u = easeOut((profSec - 0.15) / 0.35);
+        if (profSec < 0.8) {
+          const u = easeOut((profSec - 0.45) / 0.35);
           alpha = u;
           slideFrac = 1 - u;
-        } else if (profSec > 2.65) {
-          const u = easeOut((profSec - 2.65) / 0.35);
+        } else if (profSec > 2.95) {
+          const u = easeOut((profSec - 2.95) / 0.35);
           alpha = 1 - u;
           slideFrac = u;
         }
