@@ -178,7 +178,8 @@ window.__runReplayExport = async function ({
   const dataReplayEl = document.getElementById('data_replay');
   const font = dataReplayEl ? getComputedStyle(dataReplayEl).fontFamily : 'sans-serif';
 
-  const drawMatchScoreboard = ({ s1, s2, flashSide = 0, flashElapsedSec = 999 }) => {
+  const drawMatchScoreboard = ({ s1, s2, flashSide = 0, flashElapsedSec = 999, offsetY = 0, alpha = 1 }) => {
+    if (alpha <= 0.005) return;
     const cx = width / 2;
     const scale = height / 1080;
     const titleY = Math.round(24 * scale);
@@ -195,6 +196,8 @@ window.__runReplayExport = async function ({
     const f2 = flashSide === 2 ? flash : 0;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
+    if (offsetY) ctx.translate(0, offsetY);
     ctx.textBaseline = 'middle';
 
     // Title: e.g. TETRA LEAGUE FT5
@@ -757,12 +760,16 @@ window.__runReplayExport = async function ({
 
         ctx.restore();
 
-        if (showScoreboard && scoreboard && !singleplayer && scoreboard.final) {
+        if (showScoreboard && scoreboard && !singleplayer && scoreboard.final && tSec < 0.75) {
+          const slideU = easeOut(tSec / 0.75);
+          const scale = height / 1080;
           drawMatchScoreboard({
             s1: scoreboard.final.s1,
             s2: scoreboard.final.s2,
             flashSide: scoreboard.final.winnerSide,
             flashElapsedSec: tSec,
+            offsetY: -100 * scale * slideU,
+            alpha: 1 - slideU,
           });
         }
 
