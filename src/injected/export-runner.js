@@ -236,6 +236,7 @@ window.__runReplayExport = async function ({
     const roundStartFrame = encodedCount;
     const audioStartSec = window.__timeline.seconds;
     let started = false;
+    let profileStartSec = countdown ? null : 0;
     let roundFinished = false;
     let simulationSteps = 0;
 
@@ -256,6 +257,7 @@ window.__runReplayExport = async function ({
         ((games && games.length > 0) || (rt && !rt.classList.contains('disabled')))
       ) {
         started = true;
+        if (profileStartSec === null) profileStartSec = i / fps;
       }
 
       if (started && ((rt && rt.classList.contains('hidden')) || (replayEl && replayEl.classList.contains('hidden')))) {
@@ -414,8 +416,8 @@ window.__runReplayExport = async function ({
         ctx.fillText(label, width * 0.13, height * 0.036);
       }
 
-      // Opening player profile card overlay (Round 1: 0.15s -> 3.0s)
-      const profSec = i / fps;
+      // Opening player profile card overlay (Round 1: 0.15s -> 3.0s, after countdown if enabled)
+      const profSec = profileStartSec !== null ? (i / fps) - profileStartSec : -1;
       if (rIdx === 0 && profSec >= 0.15 && profSec <= 3.0 && loadedProfiles.some(Boolean)) {
         const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
         let alpha = 1;
