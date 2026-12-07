@@ -19,6 +19,8 @@ window.__runReplayExport = async function ({
   sfxVolume = 1,
   countdown = true,
   showProfile = true,
+  encoder = 'auto',
+  crf = 18,
 }) {
   window.__enableReplayCountdown = Boolean(countdown);
   const bridge = window.__rendererBridge;
@@ -192,6 +194,106 @@ window.__runReplayExport = async function ({
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: false });
+
+  let videoEncoder = null;
+  let webCodecsError = null;
+  let pendingChunkSend = Promise.resolve();
+  let pendingRawFrame = null;
+
+  const initWebCodecs = async () => {
+    const reqEnc = String(encoder || 'auto').toLowerCase();
+    if (reqEnc === 'libx264' || reqEnc === 'cpu') return false;
+    if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return false;
+
+    const pixelScale = (width * height) / (1920 * 1080);
+    const fpsScale = fps / 60;
+    const crfFactor = Math.pow(2, (18 - Number(crf || 18)) / 6);
+    const targetBitrate = Math.round(Math.max(3_000_000, Math.min(35_000_000, 16_000_000 * pixelScale * fpsScale * crfFactor)));
+    const codecs = ['avc1.64002A', 'avc1.640028', 'avc1.4D402A', 'avc1.42E028'];
+
+    for (const codec of codecs) {
+      const cfg = {
+        codec,
+        width,
+        height,
+        bitrate: targetBitrate,
+        framerate: fps,
+        hardwareAcceleration: 'prefer-hardware',
+        bitrateMode: 'variable',
+        avc: { format: 'annexb' },
+      };
+      try {
+        const sup = await VideoEncoder.isConfigSupported(cfg);
+        if (!sup?.supported) continue;
+        const enc = new VideoEncoder({
+          output: () => { },
+          error: (err) => {
+            webCodecsError = err || new Error('WebCodecs VideoEncoder error');
+          },
+        });
+        enc.configure(sup.config || cfg);
+        // Smoke-test 1 blank frame so drivers that fail lazily on first encode fall back cleanly
+        const testVf = new VideoFrame(canvas, { timestamp: 0, duration: Math.round(1_000_000 / fps) });
+        try {
+          enc.encode(testVf, { keyFrame: true });
+        } finally {
+          testVf.close();
+        }
+        await enc.flush();
+        if (webCodecsError || enc.state !== 'configured') {
+          try { enc.close(); } catch {}
+          webCodecsError = null;
+          continue;
+        }
+        enc.close();
+
+        // Re-create clean encoder for real stream (no dummy frame in output)
+        pendingChunkSend = Promise.resolve();
+        const realEnc = new VideoEncoder({
+          output: (chunk) => {
+            const buf = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(buf);
+            pendingChunkSend = pendingChunkSend.then(() => bridge.sendVideoChunk(buf));
+          },
+          error: (err) => {
+            webCodecsError = err || new Error('WebCodecs VideoEncoder error');
+          },
+        });
+        realEnc.configure(sup.config || cfg);
+        videoEncoder = realEnc;
+        return true;
+      } catch {
+        webCodecsError = null;
+      }
+    }
+    return false;
+  };
+
+  const usingWebCodecs = await initWebCodecs();
+  bridge.notifyEncoderMode?.(usingWebCodecs ? 'webcodecs' : 'ffmpeg-pipe');
+
+  const emitFrame = async () => {
+    if (videoEncoder && !webCodecsError) {
+      while (videoEncoder.encodeQueueSize > 8) {
+        await window.__timeline.yield();
+      }
+      const vf = new VideoFrame(canvas, {
+        timestamp: Math.round((encodedCount * 1_000_000) / fps),
+        duration: Math.round(1_000_000 / fps),
+      });
+      try {
+        videoEncoder.encode(vf, { keyFrame: encodedCount % (fps * 2) === 0 });
+      } finally {
+        vf.close();
+      }
+      if (webCodecsError) throw webCodecsError;
+    } else {
+      if (pendingRawFrame) await pendingRawFrame;
+      const imgData = ctx.getImageData(0, 0, width, height);
+      pendingRawFrame = bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
+    }
+    encodedCount++;
+  };
 
   // Lightweight 320x180 preview canvas for real-time Media Encoder-style monitor
   const previewCanvas = document.createElement('canvas');
@@ -424,7 +526,7 @@ window.__runReplayExport = async function ({
       }
 
       // Let microtasks settle deterministically and wait for any newly triggered BGM fetch/decode
-      for (let s = 0; s < 8; s++) await Promise.resolve();
+      for (let s = 0; s < 2; s++) await Promise.resolve();
       if (window.__offlineBgmJobs?.size) {
         await Promise.allSettled([...window.__offlineBgmJobs]);
       }
@@ -568,9 +670,7 @@ window.__runReplayExport = async function ({
         }
       }
 
-      const imgData = ctx.getImageData(0, 0, width, height);
-      await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
-      encodedCount++;
+      await emitFrame();
 
       const previewInterval = Math.max(10, Math.round(fps / 4));
       if (i % previewInterval === 0) {
@@ -816,9 +916,7 @@ window.__runReplayExport = async function ({
           });
         }
 
-        const imgData = ctx.getImageData(0, 0, width, height);
-        await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
-        encodedCount++;
+        await emitFrame();
 
         if (vf % Math.max(10, Math.round(fps / 4)) === 0) {
           previewCtx.drawImage(canvas, 0, 0, 320, 180);
@@ -1363,9 +1461,7 @@ window.__runReplayExport = async function ({
           ctx.fillRect(0, 0, width, height);
         }
 
-        const imgData = ctx.getImageData(0, 0, width, height);
-        await bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
-        encodedCount++;
+        await emitFrame();
 
         if (rf % Math.max(10, Math.round(fps / 4)) === 0) {
           previewCtx.drawImage(canvas, 0, 0, 320, 180);
@@ -1384,6 +1480,19 @@ window.__runReplayExport = async function ({
       roundRanges[roundRanges.length - 1].endFrame = encodedCount;
       roundRanges[roundRanges.length - 1].audioEndSec = window.__timeline.seconds;
     }
+  }
+
+  // Flush any remaining video frames/chunks before audio mixing
+  if (pendingRawFrame) {
+    await pendingRawFrame;
+    pendingRawFrame = null;
+  }
+  if (videoEncoder) {
+    await videoEncoder.flush();
+    videoEncoder.close();
+    videoEncoder = null;
+    await pendingChunkSend;
+    if (webCodecsError) throw webCodecsError;
   }
 
   // 5. Render offline audio (BGM + SFX) aligned per round

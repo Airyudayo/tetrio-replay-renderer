@@ -15,7 +15,7 @@ webFrame.executeJavaScript(audioHookSource);
 
 window.__rendererBridge = {
   sendProgress: (data) => ipcRenderer.send('render:progress', data),
-  sendVideoChunk: (uint8Array) => ipcRenderer.send('render:video-chunk', Buffer.from(uint8Array)),
+  sendVideoChunk: (uint8Array) => ipcRenderer.invoke('render:video-chunk', Buffer.from(uint8Array)),
   sendRawFrame: (uint8Array) => ipcRenderer.invoke('render:raw-frame', Buffer.from(uint8Array)),
   sendAudioChunk: (float32Interleaved) =>
     ipcRenderer.invoke('render:audio-chunk', Buffer.from(float32Interleaved.buffer, float32Interleaved.byteOffset, float32Interleaved.byteLength)),
