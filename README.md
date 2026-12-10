@@ -50,7 +50,7 @@ Inspired by [ttrm2mp4](https://github.com/bulletpikachu/ttrm2mp4), bringing TETR
    - **TETR.IO Graphics**: `high`, `medium`, `low`, or `minimal`
    - **Rounds**: Render all rounds or specific rounds (e.g. `1`, `1,3,5`, `2-4`)
    - **Background Opacity / Board Opacity**: Adjust transparency (`0%–100%`)
-   - **Appearance**: Optional `.ttc` config or `.tpse` TETR.IO PLUS skin pack
+   - **Appearance**: Optional `.ttc` config or `.tpse` TETR.IO PLUS skin pack (Buggy, Not working for now)
    - **Countdown**: Toggle `3-2-1` countdown
 4. Click **Render MP4** (or **Stop Render** to cancel anytime).
 
