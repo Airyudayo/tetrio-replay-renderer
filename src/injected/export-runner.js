@@ -198,7 +198,7 @@ window.__runReplayExport = async function ({
   let videoEncoder = null;
   let webCodecsError = null;
   let pendingChunkSend = Promise.resolve();
-  let pendingRawFrame = null;
+  let pendingRawFrames = [];
 
   const initWebCodecs = async () => {
     const reqEnc = String(encoder || 'auto').toLowerCase();
@@ -208,7 +208,7 @@ window.__runReplayExport = async function ({
     const pixelScale = (width * height) / (1920 * 1080);
     const fpsScale = fps / 60;
     const crfFactor = Math.pow(2, (18 - Number(crf || 18)) / 6);
-    const targetBitrate = Math.round(Math.max(3_000_000, Math.min(35_000_000, 16_000_000 * pixelScale * fpsScale * crfFactor)));
+    const targetBitrate = Math.round(Math.max(10_000_000, Math.min(65_000_000, 40_000_000 * pixelScale * fpsScale * crfFactor)));
     const codecs = ['avc1.64002A', 'avc1.640028', 'avc1.4D402A', 'avc1.42E028'];
 
     for (const codec of codecs) {
@@ -219,6 +219,7 @@ window.__runReplayExport = async function ({
         bitrate: targetBitrate,
         framerate: fps,
         hardwareAcceleration: 'prefer-hardware',
+        latencyMode: 'realtime',
         bitrateMode: 'variable',
         avc: { format: 'annexb' },
       };
@@ -241,7 +242,7 @@ window.__runReplayExport = async function ({
         }
         await enc.flush();
         if (webCodecsError || enc.state !== 'configured') {
-          try { enc.close(); } catch {}
+          try { enc.close(); } catch { }
           webCodecsError = null;
           continue;
         }
@@ -272,7 +273,21 @@ window.__runReplayExport = async function ({
   const usingWebCodecs = await initWebCodecs();
   bridge.notifyEncoderMode?.(usingWebCodecs ? 'webcodecs' : 'ffmpeg-pipe');
 
-  const emitFrame = async () => {
+  const boardShiftX = !singleplayer ? -Math.round(width * 0.0025) : 0;
+  const centerGameplayStage = () => {
+    if (!boardShiftX || !native.app?.stage?.children) return;
+    const ch = native.app.stage.children;
+    const bgIdx = ch.findIndex((c) => c?.name === 'bgContainer');
+    const startIdx = bgIdx >= 0 ? bgIdx + 1 : 3;
+    for (let k = startIdx; k < ch.length; k++) {
+      if (ch[k]) ch[k].x = boardShiftX;
+    }
+    if (native.foreground?.stage) {
+      native.foreground.stage.x = boardShiftX;
+    }
+  };
+
+  const emitFrame = async ({ forceKeyFrame = false } = {}) => {
     if (videoEncoder && !webCodecsError) {
       while (videoEncoder.encodeQueueSize > 8) {
         await window.__timeline.yield();
@@ -282,15 +297,15 @@ window.__runReplayExport = async function ({
         duration: Math.round(1_000_000 / fps),
       });
       try {
-        videoEncoder.encode(vf, { keyFrame: encodedCount % (fps * 2) === 0 });
+        videoEncoder.encode(vf, { keyFrame: forceKeyFrame || encodedCount % (fps * 2) === 0 });
       } finally {
         vf.close();
       }
       if (webCodecsError) throw webCodecsError;
     } else {
-      if (pendingRawFrame) await pendingRawFrame;
+      if (pendingRawFrames.length >= 4) await pendingRawFrames.shift();
       const imgData = ctx.getImageData(0, 0, width, height);
-      pendingRawFrame = bridge.sendRawFrame(new Uint8Array(imgData.data.buffer));
+      pendingRawFrames.push(bridge.sendRawFrame(new Uint8Array(imgData.data.buffer)));
     }
     encodedCount++;
   };
@@ -418,9 +433,6 @@ window.__runReplayExport = async function ({
     ctx.restore();
   };
 
-  // Stream raw RGBA frames directly to FFmpeg stdin (zero temp video file, exact 60fps & duration)
-  bridge.notifyEncoderMode('ffmpeg-pipe');
-
   // 4. Simulation & Frame Capture Loop across all selected rounds
   const maxFramesPerRound = Math.ceil(maxSeconds * fps);
   const roundRanges = [];
@@ -539,11 +551,14 @@ window.__runReplayExport = async function ({
       }
 
       // Render Pixi stage to WebGL canvas synchronously (with clearBeforeRender = true)
+      centerGameplayStage();
       native.app.renderer.clear();
       native.app.renderer.render(native.app.stage);
 
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, width, height);
+      if (bgOpacity < 100) {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+      }
       if (window.__zenithPres) {
         ctx.save();
         ctx.filter = 'brightness(1.32)';
@@ -798,6 +813,7 @@ window.__runReplayExport = async function ({
         if (bgOpacity < 100 && native.app.stage?.children?.length > 0) {
           native.app.stage.children[0].alpha = Math.max(0, Math.min(1, bgOpacity / 100));
         }
+        centerGameplayStage();
         native.app.renderer.clear();
         native.app.renderer.render(native.app.stage);
         ctx.fillStyle = '#000000';
@@ -916,7 +932,7 @@ window.__runReplayExport = async function ({
           });
         }
 
-        await emitFrame();
+        await emitFrame({ forceKeyFrame: vf === 0 });
 
         if (vf % Math.max(10, Math.round(fps / 4)) === 0) {
           previewCtx.drawImage(canvas, 0, 0, 320, 180);
@@ -1017,15 +1033,45 @@ window.__runReplayExport = async function ({
             })
             : Promise.resolve(null);
 
+        const assembleCaptured = async (cap) => {
+          const url = typeof cap === 'string' ? cap : cap?.dataUrl;
+          const baseImg = await loadImg(url);
+          if (!baseImg || typeof cap !== 'object' || !Array.isArray(cap?.extraSlices) || cap.extraSlices.length === 0) {
+            return baseImg;
+          }
+          const natScale = baseImg.width / width;
+          const fullPxH = Math.max(baseImg.height, Math.round((Number(cap.targetH) || height) * natScale));
+          const stitched = document.createElement('canvas');
+          stitched.width = baseImg.width;
+          stitched.height = fullPxH;
+          const sctx = stitched.getContext('2d');
+          const fPx = Math.round((Number(cap.footerH) || 0) * natScale);
+          const baseBodyH = Math.max(1, baseImg.height - fPx);
+          sctx.drawImage(baseImg, 0, 0, baseImg.width, baseBodyH, 0, 0, baseImg.width, baseBodyH);
+          for (const sl of cap.extraSlices) {
+            const simg = await loadImg(sl.dataUrl);
+            if (!simg) continue;
+            const dy = Math.round(sl.offset * natScale);
+            const drawH = Math.min(simg.height, fullPxH - fPx - dy);
+            if (drawH > 0) {
+              sctx.clearRect(0, dy, stitched.width, drawH);
+              sctx.drawImage(simg, 0, 0, simg.width, drawH, 0, dy, stitched.width, drawH);
+            }
+          }
+          if (fPx > 0) {
+            sctx.drawImage(baseImg, 0, baseImg.height - fPx, baseImg.width, fPx, 0, fullPxH - fPx, stitched.width, fPx);
+          }
+          return stitched;
+        };
+
         const captured = await captureRes(resEl, { roundCount });
-        const dataUrl = typeof captured === 'string' ? captured : captured?.dataUrl;
         resultRoundsTop = typeof captured === 'object' && captured ? Number(captured.roundsTop) || 0 : 0;
         resultFooterH = typeof captured === 'object' && captured ? Number(captured.footerH) || 0 : 0;
         const usedZoom = typeof captured === 'object' && captured ? Number(captured.usedZoom) || undefined : undefined;
         const topOffset = typeof captured === 'object' && captured ? Number(captured.topOffset) || 0 : 0;
         const rootFontPx = typeof captured === 'object' && captured ? Number(captured.rootFontPx) || undefined : undefined;
         const resFontPx = typeof captured === 'object' && captured ? Number(captured.resFontPx) || undefined : undefined;
-        nativeResultImg = await loadImg(dataUrl);
+        nativeResultImg = await assembleCaptured(captured);
 
         if (isZenith) {
           const fullBtn = document.getElementById('results_stats_set_full');
@@ -1045,9 +1091,8 @@ window.__runReplayExport = async function ({
             forcedRootFontPx: rootFontPx,
             forcedResFontPx: resFontPx,
           });
-          const fullUrl = typeof capturedFull === 'string' ? capturedFull : capturedFull?.dataUrl;
           fullFooterH = typeof capturedFull === 'object' && capturedFull ? Number(capturedFull.footerH) || 0 : resultFooterH;
-          fullResultImg = await loadImg(fullUrl);
+          fullResultImg = await assembleCaptured(capturedFull);
         }
       }
 
@@ -1461,7 +1506,7 @@ window.__runReplayExport = async function ({
           ctx.fillRect(0, 0, width, height);
         }
 
-        await emitFrame();
+        await emitFrame({ forceKeyFrame: rf === 0 || rf === Math.round(fps * 0.45) });
 
         if (rf % Math.max(10, Math.round(fps / 4)) === 0) {
           previewCtx.drawImage(canvas, 0, 0, 320, 180);
@@ -1483,9 +1528,9 @@ window.__runReplayExport = async function ({
   }
 
   // Flush any remaining video frames/chunks before audio mixing
-  if (pendingRawFrame) {
-    await pendingRawFrame;
-    pendingRawFrame = null;
+  if (pendingRawFrames.length > 0) {
+    await Promise.all(pendingRawFrames);
+    pendingRawFrames.length = 0;
   }
   if (videoEncoder) {
     await videoEncoder.flush();

@@ -55,7 +55,24 @@ function buildEncoderArgs(encoderName, crf, vaapiDevice = '/dev/dri/renderD128')
       const vaapiQp = Math.max(10, Math.min(51, Number(crf) - 4));
       return {
         inputArgs: ['-vaapi_device', vaapiDevice],
-        outputArgs: ['-vf', 'format=nv12,hwupload', '-c:v', 'h264_vaapi', '-bf', '0', '-rc_mode', 'CQP', '-qp', String(vaapiQp), '-g', '60'],
+        outputArgs: [
+          '-filter_threads',
+          '4',
+          '-sws_flags',
+          'fast_bilinear',
+          '-vf',
+          'format=nv12,hwupload',
+          '-c:v',
+          'h264_vaapi',
+          '-bf',
+          '0',
+          '-rc_mode',
+          'CQP',
+          '-qp',
+          String(vaapiQp),
+          '-g',
+          '60',
+        ],
       };
     }
     case 'h264_videotoolbox':
@@ -236,7 +253,7 @@ async function renderReplay({
       onProgress({ stage: 'Using encoder: WebCodecs (GPU)', encoder: 'webcodecs', progress: 0.02 });
       videoProc = spawn(
         ffmpegPath,
-        ['-y', '-f', 'h264', '-r', String(fps), '-i', 'pipe:0', '-c:v', 'copy', videoOnlyMkv],
+        ['-y', '-fflags', '+genpts', '-f', 'h264', '-r', String(fps), '-i', 'pipe:0', '-c:v', 'copy', videoOnlyMkv],
         { stdio: ['pipe', 'pipe', 'pipe'] }
       );
     } else {
@@ -357,17 +374,18 @@ async function renderReplay({
       const footerTextCol = isZenith ? '#b8c8eb' : '#d8f3dc';
       const extraCss = payload.isProfileModal
         ? `
-        html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
+        html, body { width: 100% !important; height: 100% !important; background: transparent !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
         .oob_modal.tetra_modal { position: relative !important; top: 0 !important; left: 0 !important; transform: none !important; margin: 24px !important; opacity: 1 !important; animation: none !important; transition: none !important; max-height: none !important; background-color: rgba(36, 62, 37, 0.7) !important; }
         .tetra_modal_close, .tetra_modal_action, .tetra_modal_jump { display: none !important; }
       `
         : `
-        html, body { background: transparent !important; overflow: hidden !important; margin: 0 !important; }
+        html, body { width: 100% !important; height: 100% !important; background: transparent !important; overflow: hidden !important; margin: 0 !important; padding: 0 !important; }
         #results { position: fixed !important; ${payload.isFullStats ? 'top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; height: auto !important; max-height: none !important; overflow: visible !important;' : 'inset: 0 !important; overflow: hidden !important; justify-content: safe center !important;'} margin: 0 auto !important; padding: ${payload.isFullStats ? '1.2vh 0 64px 0' : (isZenith ? '1.2vh 0 44px 0' : '2.5vh 0 44px 0')} !important; display: flex !important; flex-direction: column !important; align-items: center !important; zoom: ${isZenith ? '0.66' : '0.84'} !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
         #results > .scroller_block { margin-left: auto !important; margin-right: auto !important; }
         #multilogview { position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; overflow: visible !important; background: transparent !important; opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
-        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 44px !important; margin: 0 auto !important; }
-        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; height: 34px !important; width: 100% !important; max-width: none !important; background: ${footerBg} !important; border-top: 1.5px solid ${footerBorder} !important; display: ${isZenith ? 'none' : 'flex'} !important; align-items: center !important; padding: 0 18px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
+        #multilogview .right_scroller { position: relative !important; top: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding-top: 2.5vh !important; padding-bottom: 56px !important; margin: 0 auto !important; }
+        #multilog { height: auto !important; max-height: none !important; overflow: visible !important; }
+        #footer { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; margin: 0 !important; height: 34px !important; width: 100% !important; max-width: none !important; background: ${footerBg} !important; border-top: 1.5px solid ${footerBorder} !important; display: ${isZenith ? 'none' : 'flex'} !important; align-items: center !important; padding: 0 18px !important; box-sizing: border-box !important; z-index: 50 !important; opacity: 1 !important; transform: none !important; }
         #footer > *:not(#footer_text) { display: none !important; }
         #footer_text { font-family: HUN, sans-serif !important; font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0.04em !important; color: ${footerTextCol} !important; text-transform: uppercase !important; line-height: 1 !important; white-space: nowrap !important; }
         #results_starter_anchor, #results_replayinfo_anchor, .watchreplay, .tweetreplay, .downloadreplay, #resubmitreplay_results, .disputed_submission, .retry_submission, #ceriad-soloresults-lb, #multilog_back, #multilog_download, #multilog_watch { display: none !important; }
@@ -431,14 +449,17 @@ async function renderReplay({
             const curZ = parseFloat(getComputedStyle(resEl).zoom) || 0.66;
             resEl.style.setProperty('padding-top', Math.round(${Number(payload.forcedTop) || 0} / curZ) + 'px', 'important');
           }
+          const cssW = window.innerWidth || ${width};
+          const cssH = window.innerHeight || ${height};
+          const cssToTarget = ${width} / Math.max(1, cssW);
           const mlView = document.getElementById('multilogview');
           const el = document.querySelector('#multilogview .right_scroller') || mlView || resEl;
           const playersEl = document.getElementById('multilogplayers');
           const ml = document.getElementById('multilog');
           const ft = document.getElementById('footer');
-          const footerH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
-          if (!resEl && el && mlView && !(Number(payload.roundCount) > 7)) {
-            const avail = Math.max(200, ${height} - footerH - 8);
+          const rawFooterH = ft ? Math.ceil(ft.getBoundingClientRect().height) : 0;
+          if (!resEl && el && mlView && !${Number(payload.roundCount) > 7 ? 'true' : 'false'}) {
+            const avail = Math.max(200, cssH - rawFooterH - 8);
             const curMlZoom = parseFloat(getComputedStyle(el).zoom) || 1;
             const zoomedH = el.scrollHeight * curMlZoom;
             if (zoomedH > avail && zoomedH > 0) {
@@ -446,7 +467,7 @@ async function renderReplay({
               el.style.setProperty('zoom', String(nextMlZoom), 'important');
             }
           }
-          const roundsTop = playersEl
+          const rawRoundsTop = playersEl
             ? Math.max(0, Math.ceil(playersEl.getBoundingClientRect().bottom + 14))
             : (ml ? Math.max(0, Math.floor(ml.getBoundingClientRect().top)) : 0);
           const fullZoom = resEl ? (parseFloat(getComputedStyle(resEl).zoom) || 0.66) : 0.66;
@@ -455,34 +476,83 @@ async function renderReplay({
           const resFontPx = resEl ? (parseFloat(getComputedStyle(resEl).fontSize) || 16) : 16;
           const firstBlock = resEl ? resEl.querySelector('.scroller_block') : null;
           const topOffset = firstBlock ? Math.max(0, Math.round(firstBlock.getBoundingClientRect().top)) : 0;
-          const fullH = ${payload.isFullStats ? 'true' : 'false'} && resEl
+          const allRows = document.querySelectorAll('#multilog .multilog_result');
+          const lastRow = allRows.length > 0 ? allRows[allRows.length - 1] : null;
+          const mlBottom = Math.max(
+            ml ? Math.ceil(ml.getBoundingClientRect().bottom) : 0,
+            lastRow ? Math.ceil(lastRow.getBoundingClientRect().bottom) : 0
+          ) + Math.max(56, rawFooterH + 20);
+          const rawFullH = ${payload.isFullStats ? 'true' : 'false'} && resEl
             ? Math.ceil(Math.max(resEl.getBoundingClientRect().height, resEl.scrollHeight * fullZoom)) + 64
-            : (${isZenith ? 'true' : 'false'} ? ${height} : (el ? Math.ceil(el.scrollHeight * mlZoom) : ${height}));
+            : (${isZenith ? 'true' : 'false'} ? cssH : (el ? Math.max(Math.ceil(el.scrollHeight * mlZoom), mlBottom) : cssH));
           return {
-            fullH,
-            roundsTop,
-            footerH,
+            cssW,
+            cssH,
+            rawFullH,
+            rawFooterH,
+            fullH: Math.ceil(rawFullH * cssToTarget),
+            roundsTop: Math.round(rawRoundsTop * cssToTarget),
+            footerH: Math.round(rawFooterH * cssToTarget),
             usedZoom: fullZoom,
             topOffset,
             rootFontPx,
             resFontPx,
+            dpr: window.devicePixelRatio || 1,
           };
         })()`)
-        .catch(() => ({ fullH: height, roundsTop: 0, footerH: 0, usedZoom: 0.66, topOffset: 0, rootFontPx: 16, resFontPx: 16 }));
-      const maxCap = payload.isFullStats ? height * 6 : height * 4;
-      const targetH = Math.max(height, Math.min(maxCap, Number(layoutInfo.fullH) || height));
-      if (targetH > height) {
+        .catch(() => ({ cssW: width, cssH: height, rawFullH: height, rawFooterH: 0, fullH: height, roundsTop: 0, footerH: 0, usedZoom: 0.66, topOffset: 0, rootFontPx: 16, resFontPx: 16, dpr: 1 }));
+      const cssW = Math.max(1, Number(layoutInfo.cssW) || width);
+      const cssH = Math.max(1, Number(layoutInfo.cssH) || height);
+      const maxCapCss = payload.isFullStats ? cssH * 6 : cssH * 4;
+      const targetCssH = Math.max(cssH, Math.min(maxCapCss, Number(layoutInfo.rawFullH) || cssH));
+      const targetH = Math.max(height, Math.round(targetCssH * (width / cssW)));
+      if (targetCssH > cssH) {
         latestImage = null;
-        offWin.setContentSize(width, targetH);
+        offWin.setContentSize(cssW, targetCssH);
+        await offWin.webContents
+          .executeJavaScript('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
+          .catch(() => {});
       }
       offWin.webContents.invalidate();
       for (let i = 0; i < 20; i++) {
-        if (latestImage && latestImage.getSize().height >= targetH) break;
+        const imgScale = latestImage ? (latestImage.getSize().width / cssW) : 1;
+        if (latestImage && latestImage.getSize().height >= Math.round(targetCssH * imgScale)) break;
         await new Promise((r) => setTimeout(r, 40));
       }
       if (!latestImage || latestImage.isEmpty()) return null;
+      const baseDataUrl = latestImage.toDataURL();
+      const imgScale = Math.max(0.1, latestImage.getSize().width / cssW);
+      const actualCssH = Math.max(1, Math.round(latestImage.getSize().height / imgScale));
+      const extraSlices = [];
+      if (targetCssH > actualCssH + 4) {
+        const footerCssH = Number(layoutInfo.rawFooterH) || 0;
+        const stepH = Math.max(100, actualCssH - footerCssH);
+        for (let offset = stepH; offset < targetCssH; offset += stepH) {
+          await offWin.webContents
+            .executeJavaScript(`new Promise((resolve) => {
+              const target = document.querySelector('#multilogview .right_scroller') || document.getElementById('multilogview') || document.getElementById('results');
+              if (target) target.style.setProperty('margin-top', '-${offset}px', 'important');
+              const ft = document.getElementById('footer');
+              if (ft) ft.style.setProperty('display', 'none', 'important');
+              requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60)));
+            })`)
+            .catch(() => {});
+          latestImage = null;
+          offWin.webContents.invalidate();
+          for (let j = 0; j < 20; j++) {
+            if (latestImage) break;
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          if (latestImage && !latestImage.isEmpty()) {
+            extraSlices.push({ offset, dataUrl: latestImage.toDataURL() });
+          }
+        }
+      }
       return {
-        dataUrl: latestImage.toDataURL(),
+        dataUrl: baseDataUrl,
+        extraSlices: extraSlices.length > 0 ? extraSlices : undefined,
+        targetH,
+        actualCssH,
         roundsTop: Number(layoutInfo.roundsTop) || 0,
         footerH: Number(layoutInfo.footerH) || 0,
         usedZoom: Number(layoutInfo.usedZoom) || 0.66,
